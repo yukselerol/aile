@@ -9,6 +9,7 @@ Bağımlılık yok: yalnız Python standart kütüphanesi + Telegram/Supabase RE
 """
 from __future__ import annotations
 
+import html
 import json
 import os
 import re
@@ -266,9 +267,9 @@ def add_items(chat_id: int, text: str) -> None:
         (added if ok else failed).append(f"{name}" + (f" ({qty})" if qty else ""))
     lines = []
     if added:
-        lines.append("🛒 <b>Listeye eklendi</b>\n" + "\n".join("• " + a for a in added))
+        lines.append("🛒 <b>Listeye eklendi</b>\n" + "\n".join("• " + html.escape(a) for a in added))
     if failed:
-        lines.append("⚠️ Eklenemedi: " + ", ".join(failed))
+        lines.append("⚠️ Eklenemedi: " + html.escape(", ".join(failed)))
     reply(chat_id, "\n\n".join(lines))
 
 
@@ -283,11 +284,11 @@ def show_list(chat_id: int, st: dict) -> None:
     order = [c for c in CATEGORIES if c in groups] + [c for c in groups if c not in CATEGORIES]
     lines, ids = [], []
     for cat in order:
-        lines.append(f"\n<b>{cat}</b>")
+        lines.append(f"\n<b>{html.escape(cat)}</b>")
         for it in groups[cat]:
             ids.append(it["id"])
-            qty = f" · {it['qty']}" if it.get("qty") else ""
-            lines.append(f"{len(ids)}. {it['name']}{qty}")
+            qty = f" · {html.escape(str(it['qty']))}" if it.get("qty") else ""
+            lines.append(f"{len(ids)}. {html.escape(str(it['name']))}{qty}")
     st["chats"].setdefault(str(chat_id), {})["items"] = ids
     save_state(st)
     reply(chat_id, "🛒 <b>Alışveriş listesi</b>\n" + "\n".join(lines) + "\n\nAlınanı düş: <code>/al 1 3</code>")
@@ -463,7 +464,7 @@ def handle_update(upd: dict, st: dict) -> None:
         if not metin:
             reply(chat_id, "Sesi şu an yazıya çeviremiyorum. Yazı olarak gönderir misin?")
             return
-        reply(chat_id, f"🎧 “{metin}”")
+        reply(chat_id, f"🎧 “{html.escape(metin)}”")
         add_items(chat_id, metin)
         return
 

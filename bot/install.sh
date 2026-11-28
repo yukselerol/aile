@@ -25,7 +25,7 @@ echo "→ dizin hazırlanıyor"
 $SSH "$SUSER@$HOST" "mkdir -p $DIR/receipts $DIR/tmp"
 
 echo "→ dosyalar kopyalanıyor"
-rsync -az --delete \
+rsync -az --delete -e "ssh -i $KEY -o BatchMode=yes -o StrictHostKeyChecking=accept-new" \
   --exclude '.env' --exclude '__pycache__' --exclude 'state.json' --exclude 'receipts' --exclude 'tmp' \
   "$(dirname "$0")"/ "$SUSER@$HOST:$DIR/"
 

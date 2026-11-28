@@ -19,8 +19,9 @@ export default function Budget() {
   const savingSpent = savingIds.reduce((s, id) => s + (totals.get(id) ?? 0), 0)
   const expenses = data.categories.filter((c) => c.kind === 'expense' && c.name !== 'Yatırım')
   const incomes = data.categories.filter((c) => c.kind === 'income')
-  const planTotal = expenses.reduce((s, c) => s + Number(c.plan || 0), 0)
-  const spentTotal = expenses.reduce((s, c) => s + (totals.get(c.id) ?? 0), 0)
+  // Genel plan yatırım kalemini de kapsar (para bütçeden ayrılır)
+  const planTotal = stats.plan
+  const spentTotal = stats.expense
 
   return (
     <div>
