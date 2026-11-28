@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Copy, Download, LogOut, Moon, Sun, Smartphone, Wifi, WifiOff, RefreshCw, Check, Lock, ShieldCheck, X, RotateCw } from 'lucide-react'
+import { ArrowLeft, Copy, Download, LogOut, Moon, Sun, Smartphone, Wifi, WifiOff, RefreshCw, Check, Lock, ShieldCheck, X, RotateCw, Plus } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { CLOUD, backend } from '../lib/db'
 import { Avatar, Field, Sheet, applyTheme, confirmAction, getTheme, useBackGuard, type ThemeMode } from '../components/ui'
@@ -13,6 +13,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
   const pending = useStore((s) => s.pending)
   const rotateCode = useStore((s) => s.rotateCode)
   const changePassword = useStore((s) => s.changePassword)
+  const createMember = useStore((s) => s.createMember)
   const removeMember = useStore((s) => s.removeMember)
   const online = useStore((s) => s.online)
   const sync = useStore((s) => s.sync)
@@ -24,6 +25,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
   const [copied, setCopied] = useState(false)
   const [pinOn, setPinOn] = useState(hasPin())
   const [pwSheet, setPwSheet] = useState(false)
+  const [memberSheet, setMemberSheet] = useState(false)
   const [pinSheet, setPinSheet] = useState<'set' | 'off' | null>(null)
   const isAdmin = data.me?.role === 'admin'
 
@@ -143,6 +145,11 @@ export default function Settings({ onClose }: { onClose: () => void }) {
 
           <div className="section-head mt-4 px-2">
             <span className="section-title">Üyeler</span>
+            {isAdmin ? (
+              <button className="text-[12.5px] font-semibold inline-flex items-center gap-1" style={{ color: 'var(--brand)' }} onClick={() => setMemberSheet(true)} type="button">
+                <Plus size={14} /> Üye ekle
+              </button>
+            ) : null}
           </div>
           <div className="card">
             {data.members.map((m) => (
@@ -300,6 +307,15 @@ export default function Settings({ onClose }: { onClose: () => void }) {
           >
             <LogOut size={16} /> Çıkış yap
           </button>
+        )}
+
+        {memberSheet && (
+          <MemberSheet
+            onClose={() => setMemberSheet(false)}
+            onSubmit={async (m) => {
+              await createMember(m)
+            }}
+          />
         )}
 
         {pwSheet && <PasswordSheet onClose={() => setPwSheet(false)} onSubmit={changePassword} />}
@@ -463,6 +479,107 @@ function PasswordSheet({ onClose, onSubmit }: { onClose: () => void; onSubmit: (
         }}
       >
         Kaydet
+      </button>
+    </Sheet>
+  )
+}
+
+
+function MemberSheet({
+  onClose,
+  onSubmit
+}: {
+  onClose: () => void
+  onSubmit: (m: { name: string; username: string; password: string }) => Promise<void>
+}) {
+  const [name, setName] = useState('')
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const [done, setDone] = useState(false)
+
+  const ok = name.trim().length > 0 && /^[a-z0-9._-]{3,20}$/.test(username.trim().toLowerCase()) && password.length >= 6
+
+  function suggest() {
+    const harf = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
+    setPassword(Array.from({ length: 8 }, () => harf[Math.floor(Math.random() * harf.length)]).join(''))
+  }
+
+  if (done) {
+    return (
+      <Sheet title="Üye eklendi" onClose={onClose}>
+        <div className="rounded-xl px-3.5 py-3 text-[13px] leading-relaxed" style={{ background: 'var(--green-soft)', color: 'var(--green)' }}>
+          <b>{name}</b> artık giriş yapabilir.
+        </div>
+        <div className="mt-3 rounded-xl px-3 py-2.5" style={{ background: 'var(--surface-2)' }}>
+          <div className="text-[12px]" style={{ color: 'var(--muted)' }}>
+            Kullanıcı adı
+          </div>
+          <div className="font-semibold text-[15px]">{username.toLowerCase()}</div>
+          <div className="text-[12px] mt-2" style={{ color: 'var(--muted)' }}>
+            Geçici şifre
+          </div>
+          <div className="font-semibold text-[15px] num">{password}</div>
+        </div>
+        <p className="text-[12px] leading-relaxed mt-3" style={{ color: 'var(--muted)' }}>
+          Bu bilgileri kişiye ilet. İlk girişten sonra Ayarlar → Şifre değiştir ile kendi şifresini belirlesin. Uygulamada “Eve katıl”a gerek yok, hesap doğrudan bu eve bağlandı.
+        </p>
+        <button className="btn btn-primary btn-block mt-4" onClick={onClose} type="button">
+          Tamam
+        </button>
+      </Sheet>
+    )
+  }
+
+  return (
+    <Sheet title="Üye ekle" onClose={onClose}>
+      <div className="flex flex-col gap-3">
+        <Field label="Ad">
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Örn. Ayşe" autoFocus />
+        </Field>
+        <Field label="Kullanıcı adı" hint="3-20 karakter; küçük harf, rakam, . _ -">
+          <input
+            className="input"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            placeholder="ayse"
+            autoCapitalize="none"
+            autoCorrect="off"
+          />
+        </Field>
+        <Field label="Geçici şifre" hint="En az 6 karakter. Kişi ilk girişte değiştirebilir.">
+          <div className="flex gap-2">
+            <input className="input flex-1" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
+            <button className="btn btn-sm" type="button" onClick={suggest}>
+              Öner
+            </button>
+          </div>
+        </Field>
+        {err ? (
+          <div className="text-[13px] font-medium rounded-xl px-3 py-2" style={{ background: 'var(--red-soft)', color: 'var(--red)' }}>
+            {err}
+          </div>
+        ) : null}
+      </div>
+      <button
+        className="btn btn-primary btn-block mt-5"
+        disabled={!ok || busy}
+        type="button"
+        onClick={async () => {
+          setBusy(true)
+          setErr(null)
+          try {
+            await onSubmit({ name: name.trim(), username: username.trim().toLowerCase(), password })
+            setDone(true)
+          } catch (e) {
+            setErr(e instanceof Error ? e.message : 'Üye eklenemedi')
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        {busy ? 'Ekleniyor…' : 'Üyeyi oluştur'}
       </button>
     </Sheet>
   )

@@ -47,6 +47,13 @@ export interface ShoppingItem {
   updated_at: string
 }
 
+export interface ShopCategory {
+  id: string
+  household_id: string
+  name: string
+  sort: number
+}
+
 export type AccountKind = 'credit' | 'debit' | 'cash'
 
 export interface Account {
@@ -120,6 +127,7 @@ export interface Debt {
 export type TableName =
   | 'todos'
   | 'items'
+  | 'shop_categories'
   | 'accounts'
   | 'categories'
   | 'transactions'
@@ -132,6 +140,7 @@ export interface Data {
   members: Member[]
   todos: Todo[]
   items: ShoppingItem[]
+  shopCats: ShopCategory[]
   accounts: Account[]
   categories: Category[]
   transactions: Transaction[]
@@ -145,6 +154,7 @@ export const EMPTY_DATA: Data = {
   members: [],
   todos: [],
   items: [],
+  shopCats: [],
   accounts: [],
   categories: [],
   transactions: [],

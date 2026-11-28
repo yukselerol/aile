@@ -242,6 +242,14 @@ create table if not exists public.items (
   updated_at   timestamptz not null default now()
 );
 
+create table if not exists public.shop_categories (
+  id           uuid primary key default gen_random_uuid(),
+  household_id uuid not null references public.households (id) on delete cascade,
+  name         text not null,
+  sort         int not null default 0,
+  created_at   timestamptz not null default now()
+);
+
 create table if not exists public.accounts (
   id               uuid primary key default gen_random_uuid(),
   household_id     uuid not null references public.households (id) on delete cascade,
@@ -324,6 +332,7 @@ alter table public.transactions
 create index if not exists todos_hh_idx        on public.todos (household_id);
 create index if not exists items_hh_idx        on public.items (household_id);
 create index if not exists accounts_hh_idx     on public.accounts (household_id);
+create index if not exists shop_cats_hh_idx    on public.shop_categories (household_id);
 create index if not exists categories_hh_idx   on public.categories (household_id);
 create index if not exists transactions_hh_idx on public.transactions (household_id, date desc);
 create index if not exists bills_hh_idx        on public.bills (household_id, due_date);
@@ -335,6 +344,7 @@ alter table public.profiles    enable row level security;
 alter table public.todos       enable row level security;
 alter table public.items       enable row level security;
 alter table public.accounts    enable row level security;
+alter table public.shop_categories enable row level security;
 alter table public.categories  enable row level security;
 alter table public.transactions enable row level security;
 alter table public.bills       enable row level security;
@@ -379,7 +389,7 @@ do $$
 declare
   t text;
 begin
-  foreach t in array array['items', 'accounts', 'categories', 'transactions', 'bills', 'debts']
+  foreach t in array array['items', 'accounts', 'categories', 'shop_categories', 'transactions', 'bills', 'debts']
   loop
     execute format('drop policy if exists %I_all on public.%I', t, t);
     execute format(
@@ -395,7 +405,7 @@ do $$
 declare
   t text;
 begin
-  foreach t in array array['todos', 'items', 'accounts', 'categories', 'transactions', 'bills', 'debts', 'profiles', 'households']
+  foreach t in array array['todos', 'items', 'accounts', 'categories', 'shop_categories', 'transactions', 'bills', 'debts', 'profiles', 'households']
   loop
     begin
       execute format('alter publication supabase_realtime add table public.%I', t);

@@ -3,6 +3,7 @@ import {
   DEFAULT_CATEGORIES,
   EMPTY_DATA,
   MEMBER_COLORS,
+  SHOP_CATEGORIES,
   type Data,
   type Household,
   type Member,
@@ -37,6 +38,7 @@ export interface Backend {
   rotateCode(): Promise<string>
   removeMember(id: string): Promise<void>
   changePassword(password: string): Promise<void>
+  createMember(m: { username: string; password: string; name: string }): Promise<void>
   resetLocal(): Promise<void>
   exportAll(): Promise<unknown>
 }
@@ -64,6 +66,7 @@ function seedLocal(): LocalDB {
     members: [me],
     todos: [],
     items: [],
+    shopCats: SHOP_CATEGORIES.map((name, i) => ({ id: `local-shopcat-${i}`, household_id: hid, name, sort: i })),
     accounts: [],
     categories: DEFAULT_CATEGORIES.map((c, i) => ({
       id: `local-cat-${i}`,
@@ -87,7 +90,11 @@ function readLocal(): LocalDB {
     if (!raw) return seedLocal()
     const parsed = JSON.parse(raw) as LocalDB
     if (!parsed.household) return seedLocal()
-    return { ...EMPTY_DATA, ...parsed }
+    const merged = { ...EMPTY_DATA, ...parsed }
+    if (!merged.shopCats?.length) {
+      merged.shopCats = SHOP_CATEGORIES.map((name, i) => ({ id: `local-shopcat-${i}`, household_id: parsed.household!.id, name, sort: i }))
+    }
+    return merged
   } catch {
     return seedLocal()
   }
@@ -146,6 +153,9 @@ const localBackend: Backend = {
   async changePassword() {
     /* yerel modda hesap yok */
   },
+  async createMember() {
+    throw new Error('Üye ekleme yalnız bulut modunda çalışır')
+  },
   async rotateCode() {
     const db = readLocal()
     const code = Array.from({ length: 8 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('')
@@ -187,9 +197,10 @@ function client(): SupabaseClient {
   return sb
 }
 
-const TABLE_KEYS: Record<TableName, keyof Data> = {
+export const TABLE_KEYS: Record<TableName, keyof Data> = {
   todos: 'todos',
   items: 'items',
+  shop_categories: 'shopCats',
   accounts: 'accounts',
   categories: 'categories',
   transactions: 'transactions',
@@ -239,7 +250,7 @@ async function loadCloud(): Promise<Data> {
     members: ((memRes.data as Member[]) ?? []).map((m) => ({ ...m, email: null }))
   }
   ;(Object.keys(TABLE_KEYS) as TableName[]).forEach((t, i) => {
-    ;(data as unknown as Record<string, unknown>)[t] = rest[i].data ?? []
+    ;(data as unknown as Record<string, unknown>)[TABLE_KEYS[t]] = rest[i].data ?? []
   })
   return data
 }
@@ -252,7 +263,9 @@ const cloudBackend: Backend = {
     return { id: data.user.id, email: data.user.email }
   },
   async signIn(email, password) {
-    const { error } = await client().auth.signInWithPassword({ email: email.trim(), password })
+    const raw = email.trim()
+    const mail = raw.includes('@') ? raw : `${raw.toLowerCase()}@aile.local`
+    const { error } = await client().auth.signInWithPassword({ email: mail, password })
     if (error) throw new Error(trAuth(error.message))
   },
   async signUp(name, email, password) {
@@ -303,6 +316,21 @@ const cloudBackend: Backend = {
   async joinHousehold(code) {
     const { error } = await client().rpc('join_household', { p_code: code.trim().toUpperCase() })
     if (error) throw new Error(trAuth(error.message))
+  },
+  async createMember(m) {
+    const res = await client().functions.invoke('create-member', { body: m })
+    if (res.error) {
+      let msg = res.error.message
+      try {
+        const j = await (res.error as unknown as { context?: { json?: () => Promise<{ error?: string }> } }).context?.json?.()
+        if (j?.error) msg = j.error
+      } catch {
+        /* yoksay */
+      }
+      throw new Error(msg)
+    }
+    const d = res.data as { error?: string } | null
+    if (d?.error) throw new Error(d.error)
   },
   async changePassword(password) {
     const { error } = await client().auth.updateUser({ password })

@@ -14,7 +14,7 @@ export default function AuthPage() {
     e.preventDefault()
     setError(null)
     if (!email.trim() || !password) {
-      setError('E-posta ve şifre gerekli.')
+      setError('Kullanıcı adı ve şifre gerekli.')
       return
     }
     setBusy(true)
@@ -43,17 +43,18 @@ export default function AuthPage() {
         </div>
 
         <form onSubmit={submit} className="flex flex-col gap-3">
-          <Field label="E-posta">
+          <Field label="Kullanıcı adı veya e-posta">
             <div className="relative">
               <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--muted)' }} />
               <input
                 className="input" style={{ paddingLeft: 36 }}
-                type="email"
-                inputMode="email"
-                autoComplete="email"
+                type="text"
+                autoCapitalize="none"
+                autoCorrect="off"
+                autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="ornek@mail.com"
+                placeholder="kullaniciadi"
               />
             </div>
           </Field>

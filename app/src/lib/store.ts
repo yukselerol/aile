@@ -1,9 +1,10 @@
 import { create } from 'zustand'
-import { CLOUD, backend, uid } from './db'
+import { CLOUD, TABLE_KEYS, backend, uid } from './db'
 import {
   DEFAULT_CATEGORIES,
   EMPTY_DATA,
   MEMBER_COLORS,
+  SHOP_CATEGORIES,
   type Account,
   type Bill,
   type Category,
@@ -57,6 +58,7 @@ interface Store {
   rotateCode: () => Promise<void>
   removeMember: (id: string) => Promise<void>
   changePassword: (password: string) => Promise<void>
+  createMember: (m: { username: string; password: string; name: string }) => Promise<void>
   resetLocal: () => Promise<void>
 
   addTodo: (t: {
@@ -87,6 +89,9 @@ interface Store {
   patchAccount: (id: string, patch: Partial<Account>) => Promise<void>
   removeAccount: (id: string) => Promise<void>
 
+  addShopCat: (name: string) => Promise<void>
+  patchShopCat: (id: string, name: string) => Promise<void>
+  removeShopCat: (id: string) => Promise<void>
   addCategory: (c: { name: string; kind: 'expense' | 'income'; plan?: number | null }) => Promise<void>
   patchCategory: (id: string, patch: Partial<Category>) => Promise<void>
   removeCategory: (id: string) => Promise<void>
@@ -148,7 +153,7 @@ function writeCache(data: Data) {
   }
 }
 
-const TABLES: TableName[] = ['todos', 'items', 'accounts', 'categories', 'transactions', 'bills', 'debts']
+const TABLES: TableName[] = ['todos', 'items', 'shop_categories', 'accounts', 'categories', 'transactions', 'bills', 'debts']
 
 /** Sunucudan gelen veriyi bekleyen yerel değişikliklerle birleştirir. */
 function mergePending(server: Data, local: Data): Data {
@@ -156,8 +161,9 @@ function mergePending(server: Data, local: Data): Data {
   const out = { ...server } as Data
   const now = Date.now()
   for (const t of TABLES) {
-    const serverList = (server[t] as { id: string }[]) ?? []
-    const localList = (local[t] as { id: string }[]) ?? []
+    const key = TABLE_KEYS[t]
+    const serverList = (server[key] as { id: string }[]) ?? []
+    const localList = (local[key] as { id: string }[]) ?? []
     const map = new Map<string, unknown>(serverList.map((r) => [r.id, r]))
     for (const o of ops) {
       if (o.table !== t) continue
@@ -169,7 +175,7 @@ function mergePending(server: Data, local: Data): Data {
       const ts = recentWrites.get(`${t}:${r.id}`)
       if (ts && now - ts < 8000) map.set(r.id, r)
     }
-    ;(out as unknown as Record<string, unknown>)[t] = [...map.values()]
+    ;(out as unknown as Record<string, unknown>)[key] = [...map.values()]
   }
   return out
 }
@@ -219,9 +225,23 @@ export const useStore = create<Store>((set, get) => {
     const st = get()
     const hid = st.data.household?.id
     if (!hid || !CLOUD) return
-    const flag = `aile.migr.v2.${hid}`
+    const flag = `aile.migr.v3.${hid}`
     if (localStorage.getItem(flag)) return
     localStorage.setItem(flag, '1')
+
+    // alışveriş kategorileri (tablo sonradan geldi)
+    if (!st.data.shopCats?.length) {
+      const rows = SHOP_CATEGORIES.map((name, i) => ({ id: uid(), household_id: hid, name, sort: i }))
+      for (const r of rows) {
+        try {
+          await backend.write('shop_categories', r as never, 'upsert')
+        } catch {
+          /* yoksay */
+        }
+      }
+      set((cur) => ({ data: { ...cur.data, shopCats: rows } }))
+    }
+
     if (!st.data.categories.some((c) => c.name === 'Yatırım')) {
       await get().addCategory({ name: 'Yatırım', kind: 'expense', plan: 5000 })
     }
@@ -342,6 +362,20 @@ export const useStore = create<Store>((set, get) => {
       if (memberName?.trim()) await backend.renameMe(memberName)
       const data = await backend.load()
       if (!data.household) throw new Error('Ev oluşturulamadı')
+      // varsayılan alışveriş kategorileri
+      if (!data.shopCats?.length) {
+        const hid = data.household.id
+        const rows = SHOP_CATEGORIES.map((name, i) => ({ id: uid(), household_id: hid, name, sort: i }))
+        for (const r of rows) {
+          try {
+            await backend.write('shop_categories', r as never, 'upsert')
+          } catch {
+            /* yoksay */
+          }
+        }
+        data.shopCats = rows
+      }
+
       // varsayılan kategoriler
       if (!data.categories.length) {
         const hid = data.household.id
@@ -394,6 +428,12 @@ export const useStore = create<Store>((set, get) => {
     async changePassword(password) {
       await backend.changePassword(password)
       get().toast('Şifre güncellendi')
+    },
+
+    async createMember(m) {
+      await backend.createMember(m)
+      await get().refresh(true)
+      get().toast('Üye eklendi')
     },
 
     async rotateCode() {
@@ -563,6 +603,37 @@ export const useStore = create<Store>((set, get) => {
     async removeAccount(id) {
       set((st) => ({ data: { ...st.data, accounts: st.data.accounts.filter((a) => a.id !== id) } }))
       await send('accounts', { id }, 'delete')
+    },
+
+    /* ---------------- alışveriş kategorileri ---------------- */
+    async addShopCat(name) {
+      const s = get()
+      const hid = s.data.household?.id
+      const temiz = name.trim()
+      if (!hid || !temiz) return
+      if (s.data.shopCats.some((c) => c.name.toLowerCase() === temiz.toLowerCase())) {
+        get().toast('Bu kategori zaten var')
+        return
+      }
+      const row = { id: uid(), household_id: hid, name: temiz, sort: s.data.shopCats.length }
+      set((st) => ({ data: { ...st.data, shopCats: [...st.data.shopCats, row] } }))
+      await send('shop_categories', row, 'upsert')
+      get().toast('Kategori eklendi')
+    },
+
+    async patchShopCat(id, name) {
+      const cur = get().data.shopCats.find((c) => c.id === id)
+      const temiz = name.trim()
+      if (!cur || !temiz) return
+      const row = { ...cur, name: temiz }
+      set((st) => ({ data: { ...st.data, shopCats: st.data.shopCats.map((c) => (c.id === id ? row : c)) } }))
+      await send('shop_categories', row, 'upsert')
+    },
+
+    async removeShopCat(id) {
+      set((st) => ({ data: { ...st.data, shopCats: st.data.shopCats.filter((c) => c.id !== id) } }))
+      await send('shop_categories', { id }, 'delete')
+      get().toast('Kategori silindi')
     },
 
     /* ---------------- kategoriler ---------------- */

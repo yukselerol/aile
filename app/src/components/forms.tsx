@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Lock, Trash2, Users } from 'lucide-react'
 import { useStore } from '../lib/store'
-import { SHOP_CATEGORIES, MEMBER_COLORS, type Account, type Bill, type Debt, type ShoppingItem, type Todo } from '../lib/types'
+import { MEMBER_COLORS, type Account, type Bill, type Debt, type ShoppingItem, type Todo } from '../lib/types'
 import { amountOk, parseAmount, round2, todayISO, toISO } from '../lib/format'
 import { Avatar, Field, Sheet, confirmAction } from './ui'
 
@@ -171,6 +171,7 @@ export function ItemSheet({ item, onClose }: { item?: ShoppingItem; onClose: () 
   const addItem = useStore((s) => s.addItem)
   const patchItem = useStore((s) => s.patchItem)
   const removeItem = useStore((s) => s.removeItem)
+  const shopCats = useStore((s) => s.data.shopCats)
 
   const [name, setName] = useState(item?.name ?? '')
   const [qty, setQty] = useState(item?.qty ?? '')
@@ -210,9 +211,9 @@ export function ItemSheet({ item, onClose }: { item?: ShoppingItem; onClose: () 
         </Field>
         <Field label="Kategori">
           <div className="chips mb-2">
-            {SHOP_CATEGORIES.map((c) => (
-              <button key={c} type="button" className="chip" data-on={category === c} onClick={() => setCategory(c)}>
-                {c}
+            {shopCats.map((c) => (
+              <button key={c.id} type="button" className="chip" data-on={category === c.name} onClick={() => setCategory(c.name)}>
+                {c.name}
               </button>
             ))}
           </div>
