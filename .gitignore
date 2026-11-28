@@ -1,0 +1,8 @@
+.DS_Store
+*.log
+docs/logo-kaynak.png
+docs/ui-referans*
+app/node_modules/
+app/dist/
+app/.env
+app/.env.local
