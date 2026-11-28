@@ -25,6 +25,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 STATE_FILE = BASE / "state.json"
+SCHED_FILE = BASE / "sched.json"
 RECEIPT_DIR = BASE / "receipts"
 
 TOKEN = os.environ.get("TELEGRAM_TOKEN", "").strip()
@@ -89,6 +90,19 @@ def http_json(method: str, url: str, headers: dict | None = None, payload: objec
         return status, json.loads(raw.decode() or "null")
     except Exception:
         return status, raw.decode(errors="replace")[:400]
+
+
+def load_sched() -> dict:
+    try:
+        return json.loads(SCHED_FILE.read_text())
+    except Exception:
+        return {}
+
+
+def save_sched(d: dict) -> None:
+    tmp = SCHED_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1))
+    tmp.replace(SCHED_FILE)
 
 
 def load_state() -> dict:
@@ -403,7 +417,7 @@ def handle_amount(chat_id: int, text: str, st: dict) -> bool:
 def transcribe(path: Path) -> str | None:
     if not WHISPER_BIN:
         return None
-    wav = path.with_suffix(".wav")
+    wav = path.with_name(path.stem + "-16k.wav")
     if os.system(f'ffmpeg -y -loglevel error -i "{path}" -ar 16000 -ac 1 "{wav}"') != 0:
         return None
     out = path.with_suffix("")
@@ -435,10 +449,11 @@ def all_chats(st: dict) -> list[int]:
     return [int(c) for c in st.get("chats", {}).keys()]
 
 
-def check_reminders(st: dict) -> None:
+def check_reminders(sched: dict) -> None:
     """Önümüzdeki 2 gün içinde ödenecek fatura/kart varsa bir kez hatırlat."""
     bugun = date.today()
-    hatirlatilan = st.setdefault("reminded", {})
+    hatirlatilan = sched.setdefault("reminded", {})
+    st = load_state()
     mesajlar: list[str] = []
 
     for b in SB_CLIENT.get("bills", {"select": "id,name,amount,due_date,paid"}):
@@ -482,32 +497,31 @@ def check_reminders(st: dict) -> None:
             reply(c, metin)
 
 
-def weekly_backup(st: dict) -> None:
+def weekly_backup(sched: dict) -> None:
     """Pazar günleri 10:00'dan sonra haftada bir JSON yedeği gönderir."""
     now = datetime.now()
     if now.weekday() != 6 or now.hour < 10:
         return
     hafta = now.strftime("%G-W%V")
-    if st.get("backup_week") == hafta:
+    if sched.get("backup_week") == hafta:
         return
     data: dict = {"tarih": now.isoformat(timespec="seconds"), "ev": SB_CLIENT.household, "tablolar": {}}
     for t in TABLES_FOR_BACKUP:
         data["tablolar"][t] = SB_CLIENT.get(t, {"select": "*"})
     raw = json.dumps(data, ensure_ascii=False, indent=1).encode()
-    for c in all_chats(st):
+    for c in all_chats(load_state()):
         send_document(c, f"aile-yedek-{now.strftime('%Y-%m-%d')}.json", raw, "Haftalık yedek")
-    st["backup_week"] = hafta
+    sched["backup_week"] = hafta
 
 
-def scheduler(st_lock: threading.Lock) -> None:
+def scheduler() -> None:
     while True:
         time.sleep(1800)
         try:
-            with st_lock:
-                st = load_state()
-                check_reminders(st)
-                weekly_backup(st)
-                save_state(st)
+            sched = load_sched()
+            check_reminders(sched)
+            weekly_backup(sched)
+            save_sched(sched)
         except Exception as e:
             log("zamanlayıcı hatası", type(e).__name__, str(e)[:160])
 
@@ -598,8 +612,7 @@ def main() -> None:
 
     SB_CLIENT.login()
     st = load_state()
-    st_lock = threading.Lock()
-    threading.Thread(target=scheduler, args=(st_lock,), daemon=True).start()
+    threading.Thread(target=scheduler, daemon=True).start()
     offset = int(st.get("offset", 0))
     log("Bot başladı")
     while True:
