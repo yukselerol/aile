@@ -91,7 +91,7 @@ export default function TodayPage({ onOpenSettings, onGo }: { onOpenSettings: ()
           </div>
         </button>
         <button className="stat text-left" onClick={() => onGo('shopping')} type="button">
-          <div className="stat-label">Market</div>
+          <div className="stat-label">Alışveriş</div>
           <div className="stat-value num">{openItems.length}</div>
           <div className="text-[12px] mt-1" style={{ color: 'var(--muted)' }}>
             {data.items.filter((i) => i.checked).length} sepette
@@ -189,7 +189,7 @@ export default function TodayPage({ onOpenSettings, onGo }: { onOpenSettings: ()
 
       <section className="section">
         <div className="section-head">
-          <span className="section-title">Market listesi</span>
+          <span className="section-title">Alışveriş listesi</span>
           <button className="text-[12.5px] font-semibold inline-flex items-center" style={{ color: 'var(--brand)' }} onClick={() => setItemOpen(true)} type="button">
             <Plus size={14} /> Ekle
           </button>

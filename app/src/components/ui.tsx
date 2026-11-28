@@ -178,8 +178,27 @@ export function CheckBox({ on, round }: { on: boolean; round?: boolean }) {
 
 export function Toast() {
   const msg = useStore((s) => s.toastMsg)
+  const action = useStore((s) => s.toastAction)
   if (!msg) return null
-  return createPortal(<div className="toast">{msg}</div>, document.body)
+  return createPortal(
+    <div className="toast flex items-center gap-3">
+      <span>{msg}</span>
+      {action ? (
+        <button
+          type="button"
+          className="font-bold underline underline-offset-2 shrink-0"
+          style={{ color: 'var(--bg)' }}
+          onClick={() => {
+            action.run()
+            useStore.setState({ toastMsg: null, toastAction: null })
+          }}
+        >
+          {action.label}
+        </button>
+      ) : null}
+    </div>,
+    document.body
+  )
 }
 
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {

@@ -126,7 +126,7 @@ function Shell() {
           </button>
           <button className="nav-btn" data-on={tab === 'shopping'} onClick={() => setTab('shopping')} type="button">
             <ShoppingCart size={21} />
-            Market
+            Alışveriş
             {openItems > 0 && <span className="nav-dot">{openItems > 99 ? '99+' : openItems}</span>}
           </button>
           <button className="nav-btn" data-on={tab === 'money'} onClick={() => setTab('money')} type="button">

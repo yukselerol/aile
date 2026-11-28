@@ -176,11 +176,19 @@ export function ItemSheet({ item, onClose }: { item?: ShoppingItem; onClose: () 
   const [qty, setQty] = useState(item?.qty ?? '')
   const [category, setCategory] = useState(item?.category ?? 'Diğer')
   const [note, setNote] = useState(item?.note ?? '')
+  const [link, setLink] = useState(item?.link ?? '')
+
+  const cleanLink = (() => {
+    const v = link.trim()
+    if (!v) return null
+    return /^https?:\/\//i.test(v) ? v : `https://${v}`
+  })()
 
   async function save() {
     if (!name.trim()) return
-    if (item) await patchItem(item.id, { name: name.trim(), qty: qty.trim() || null, category, note: note.trim() || null })
-    else await addItem({ name, qty, category, note })
+    const payload = { name: name.trim(), qty: qty.trim() || null, category: category.trim() || 'Diğer', note: note.trim() || null, link: cleanLink }
+    if (item) await patchItem(item.id, payload)
+    else await addItem(payload)
     onClose()
   }
 
@@ -201,16 +209,31 @@ export function ItemSheet({ item, onClose }: { item?: ShoppingItem; onClose: () 
           <input className="input" value={qty} onChange={(e) => setQty(e.target.value)} placeholder="2 lt, 1 kg, 3 adet..." />
         </Field>
         <Field label="Kategori">
-          <div className="chips">
+          <div className="chips mb-2">
             {SHOP_CATEGORIES.map((c) => (
               <button key={c} type="button" className="chip" data-on={category === c} onClick={() => setCategory(c)}>
                 {c}
               </button>
             ))}
           </div>
+          <input
+            className="input"
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            placeholder="Kategori yaz veya seç"
+          />
+        </Field>
+        <Field label="Ürün linki (isteğe bağlı)" hint="Mağaza sayfasını yapıştır; listede bağlantı olarak görünür.">
+          <input
+            className="input"
+            inputMode="url"
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+            placeholder="https://..."
+          />
         </Field>
         <Field label="Not (isteğe bağlı)">
-          <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Marka, boyut..." />
+          <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Marka, boyut, renk..." />
         </Field>
       </div>
 

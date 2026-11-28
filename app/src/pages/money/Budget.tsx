@@ -14,7 +14,10 @@ export default function Budget() {
 
   const stats = useMemo(() => monthStats(data.transactions, data.categories, month), [data.transactions, data.categories, month])
   const totals = useMemo(() => categoryTotals(data.transactions, month), [data.transactions, month])
-  const expenses = data.categories.filter((c) => c.kind === 'expense')
+  const savingIds = data.categories.filter((c) => c.name === 'Yatırım').map((c) => c.id)
+  const savingPlan = data.categories.filter((c) => c.name === 'Yatırım').reduce((s, c) => s + Number(c.plan || 0), 0)
+  const savingSpent = savingIds.reduce((s, id) => s + (totals.get(id) ?? 0), 0)
+  const expenses = data.categories.filter((c) => c.kind === 'expense' && c.name !== 'Yatırım')
   const incomes = data.categories.filter((c) => c.kind === 'income')
   const planTotal = expenses.reduce((s, c) => s + Number(c.plan || 0), 0)
   const spentTotal = expenses.reduce((s, c) => s + (totals.get(c.id) ?? 0), 0)
@@ -42,6 +45,42 @@ export default function Budget() {
         <div className="text-[12px] mt-2 font-semibold" style={{ color: spentTotal > planTotal ? 'var(--red)' : 'var(--muted)' }}>
           {spentTotal > planTotal ? `${money(spentTotal - planTotal)} planın üstünde` : `${money(planTotal - spentTotal)} kaldı`}
         </div>
+      </div>
+
+      <div className="card card-pad mt-2.5">
+        {savingPlan === 0 && savingSpent === 0 ? (
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="stat-label">Yatırım / birikim</div>
+              <div className="text-[12.5px] mt-1" style={{ color: 'var(--muted)' }}>
+                Aylık pay ayırmak için bir kalem ekle.
+              </div>
+            </div>
+            <button className="btn btn-sm" type="button" onClick={() => setNewCat(true)}>
+              <Plus size={14} /> Kalem
+            </button>
+          </div>
+        ) : (
+        <>
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="stat-label">Yatırım / birikim</div>
+            <div className="text-[19px] font-bold num tracking-tight">{money(savingSpent)}</div>
+          </div>
+          <div className="text-right">
+            <div className="text-[11.5px] font-semibold" style={{ color: 'var(--muted)' }}>
+              plan {money(savingPlan)}
+            </div>
+            <div className="text-[11.5px] font-semibold" style={{ color: savingSpent < savingPlan ? 'var(--amber)' : 'var(--green)' }}>
+              {savingSpent < savingPlan ? `${money(savingPlan - savingSpent)} eksik` : 'plan tamam'}
+            </div>
+          </div>
+        </div>
+        <div className="bar mt-2.5">
+          <i style={{ width: `${savingPlan > 0 ? Math.min(100, (savingSpent / savingPlan) * 100) : 0}%`, background: 'var(--green)' }} />
+        </div>
+        </>
+        )}
       </div>
 
       <div className="section-head mt-4">

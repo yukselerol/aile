@@ -45,7 +45,8 @@ interface Store {
   init: () => Promise<void>
   refresh: (silent?: boolean) => Promise<void>
   sync: () => Promise<void>
-  toast: (msg: string) => void
+  toast: (msg: string, action?: { label: string; run: () => void }) => void
+  toastAction: { label: string; run: () => void } | null
 
   signIn: (email: string, password: string) => Promise<void>
   signUp: (name: string, email: string, password: string) => Promise<{ needsConfirm: boolean }>
@@ -69,8 +70,15 @@ interface Store {
   patchTodo: (id: string, patch: Partial<Todo>) => Promise<void>
   removeTodo: (id: string) => Promise<void>
 
-  addItem: (i: { name: string; qty?: string | null; category?: string; note?: string | null }) => Promise<void>
+  addItem: (i: {
+    name: string
+    qty?: string | null
+    category?: string
+    note?: string | null
+    link?: string | null
+  }) => Promise<void>
   toggleItem: (id: string) => Promise<void>
+  completeItem: (id: string) => Promise<void>
   patchItem: (id: string, patch: Partial<ShoppingItem>) => Promise<void>
   removeItem: (id: string) => Promise<void>
   clearChecked: () => Promise<void>
@@ -206,6 +214,19 @@ export const useStore = create<Store>((set, get) => {
 
   /* ---------------- uzak değişiklikler ---------------- */
 
+  /** Eski evlerde eksik varsayılan kalemleri (örn. Yatırım) bir kez ekler. */
+  async function ensureDefaults() {
+    const st = get()
+    const hid = st.data.household?.id
+    if (!hid || !CLOUD) return
+    const flag = `aile.migr.v2.${hid}`
+    if (localStorage.getItem(flag)) return
+    localStorage.setItem(flag, '1')
+    if (!st.data.categories.some((c) => c.name === 'Yatırım')) {
+      await get().addCategory({ name: 'Yatırım', kind: 'expense', plan: 5000 })
+    }
+  }
+
   function startRealtime() {
     if (!CLOUD || unsub) return
     unsub = backend.onRemoteChange(async () => {
@@ -222,6 +243,7 @@ export const useStore = create<Store>((set, get) => {
     pending: readOutbox().length,
     online: typeof navigator !== 'undefined' ? navigator.onLine : true,
     toastMsg: null,
+    toastAction: null,
 
     async init() {
       set({ status: 'boot', error: null, pending: readOutbox().length })
@@ -241,6 +263,7 @@ export const useStore = create<Store>((set, get) => {
         writeCache(data)
         set({ data, status: 'ready' })
         startRealtime()
+        void ensureDefaults()
         await flush()
         if (readOutbox().length === 0) await get().refresh(true)
       } catch (e) {
@@ -288,10 +311,10 @@ export const useStore = create<Store>((set, get) => {
       }
     },
 
-    toast(msg) {
+    toast(msg, action) {
       if (toastTimer) clearTimeout(toastTimer)
-      set({ toastMsg: msg })
-      toastTimer = setTimeout(() => set({ toastMsg: null }), 2400)
+      set({ toastMsg: msg, toastAction: action ?? null })
+      toastTimer = setTimeout(() => set({ toastMsg: null, toastAction: null }), action ? 5200 : 2400)
     },
 
     async signIn(email, password) {
@@ -449,6 +472,7 @@ export const useStore = create<Store>((set, get) => {
         qty: i.qty?.trim() || null,
         category: i.category || 'Diğer',
         note: i.note?.trim() || null,
+        link: i.link?.trim() || null,
         checked: false,
         created_by: s.data.me?.id ?? null,
         created_at: now,
@@ -477,6 +501,25 @@ export const useStore = create<Store>((set, get) => {
     async removeItem(id) {
       set((st) => ({ data: { ...st.data, items: st.data.items.filter((i) => i.id !== id) } }))
       await send('items', { id }, 'delete')
+    },
+
+    async completeItem(id) {
+      const item = get().data.items.find((i) => i.id === id)
+      if (!item) return
+      set((st) => ({ data: { ...st.data, items: st.data.items.filter((i) => i.id !== id) } }))
+      await send('items', { id }, 'delete')
+      get().toast(`${item.name} listeden çıkarıldı`, {
+        label: 'Geri al',
+        run: () => {
+          void get().addItem({
+            name: item.name,
+            qty: item.qty,
+            category: item.category,
+            note: item.note,
+            link: item.link
+          })
+        }
+      })
     },
 
     async clearChecked() {

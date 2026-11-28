@@ -39,6 +39,8 @@ export interface ShoppingItem {
   qty: string | null
   category: string
   note: string | null
+  /** Ürün linki (mağaza sayfası, isteğe bağlı) */
+  link: string | null
   checked: boolean
   created_by: string | null
   created_at: string
@@ -163,16 +165,24 @@ export const MEMBER_COLORS = [
   '#15803d'
 ]
 
+/** Alışveriş listesi kategorileri (gıda + genel). Özel kategori de yazılabilir. */
 export const SHOP_CATEGORIES = [
   'Manav',
   'Kasap',
   'Süt & Kahvaltılık',
-  'Temizlik',
   'Bakkal',
   'Donmuş',
   'İçecek',
+  'Temizlik',
+  'Kişisel Bakım',
+  'Oyuncak',
+  'Kitap',
+  'Kıyafet',
+  'Elektronik',
+  'Ev & Dekor',
   'Bebek',
-  'Ev',
+  'Evcil Hayvan',
+  'Hediye',
   'Diğer'
 ]
 
@@ -185,6 +195,7 @@ export const DEFAULT_CATEGORIES: { name: string; kind: 'expense' | 'income'; pla
   { name: 'Eğitim', kind: 'expense', plan: 1500, icon: 'book' },
   { name: 'Giyim', kind: 'expense', plan: 1000, icon: 'shirt' },
   { name: 'Eğlence', kind: 'expense', plan: 1500, icon: 'sparkles' },
+  { name: 'Yatırım', kind: 'expense', plan: 5000, icon: 'trending' },
   { name: 'Diğer', kind: 'expense', plan: 1000, icon: 'more' },
   { name: 'Maaş', kind: 'income', plan: 40000, icon: 'wallet' },
   { name: 'Ek Gelir', kind: 'income', plan: 0, icon: 'plus' }
