@@ -8,6 +8,8 @@ Ailenin ortak kullandığı, telefona mağaza olmadan kurulan web uygulaması (P
 
 Mağaza, Apple Developer hesabı, imzalama, APK yok. Güncelleme otomatik düşer.
 
+**Yayın:** https://yukselerol.github.io/aile/ (GitHub Pages, `gh-pages` dalı)
+
 ## Durum
 
 | Parça | Durum |
@@ -15,7 +17,7 @@ Mağaza, Apple Developer hesabı, imzalama, APK yok. Güncelleme otomatik düşe
 | Arayüz + 3 modül | ✅ çalışıyor |
 | Yerel mod (cihazda saklama) | ✅ çalışıyor |
 | Bulut senkron (Supabase) | ⏳ Supabase projesi açılınca `.env` ile devreye girer |
-| Telefon kurulumu | ⏳ yayına alınınca |
+| Telefon kurulumu | ✅ yayında — adresi açıp Ana Ekrana Ekle |
 
 ## Klasörler
 
