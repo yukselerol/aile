@@ -34,6 +34,9 @@ export interface Backend {
   createHousehold(name: string): Promise<void>
   joinHousehold(code: string): Promise<void>
   renameMe(name: string): Promise<void>
+  rotateCode(): Promise<string>
+  removeMember(id: string): Promise<void>
+  changePassword(password: string): Promise<void>
   resetLocal(): Promise<void>
   exportAll(): Promise<unknown>
 }
@@ -52,7 +55,8 @@ function seedLocal(): LocalDB {
     id: 'local-me',
     household_id: hid,
     name: 'Sen',
-    color: MEMBER_COLORS[0]
+    color: MEMBER_COLORS[0],
+    role: 'admin'
   }
   return {
     household: { id: hid, name: 'Ailem', invite_code: 'YEREL' },
@@ -139,6 +143,21 @@ const localBackend: Backend = {
   async joinHousehold() {
     /* yerel modda katılım yok */
   },
+  async changePassword() {
+    /* yerel modda hesap yok */
+  },
+  async rotateCode() {
+    const db = readLocal()
+    const code = Array.from({ length: 8 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('')
+    db.household = { ...db.household!, invite_code: code }
+    writeLocal(db)
+    return code
+  },
+  async removeMember(id) {
+    const db = readLocal()
+    db.members = db.members.filter((m) => m.id !== id)
+    writeLocal(db)
+  },
   async renameMe(name) {
     const db = readLocal()
     db.me = { ...db.me!, name }
@@ -193,6 +212,7 @@ async function loadCloud(): Promise<Data> {
     household_id: prof?.household_id ?? '',
     name: prof?.name || user.email?.split('@')[0] || 'Üye',
     color: prof?.color || MEMBER_COLORS[0],
+    role: prof?.role === 'admin' ? 'admin' : 'member',
     email: user.email
   }
 
@@ -282,6 +302,19 @@ const cloudBackend: Backend = {
   },
   async joinHousehold(code) {
     const { error } = await client().rpc('join_household', { p_code: code.trim().toUpperCase() })
+    if (error) throw new Error(trAuth(error.message))
+  },
+  async changePassword(password) {
+    const { error } = await client().auth.updateUser({ password })
+    if (error) throw new Error(trAuth(error.message))
+  },
+  async rotateCode() {
+    const { data, error } = await client().rpc('rotate_invite_code')
+    if (error) throw new Error(trAuth(error.message))
+    return String(data)
+  },
+  async removeMember(id) {
+    const { error } = await client().rpc('remove_member', { p_id: id })
     if (error) throw new Error(trAuth(error.message))
   },
   async renameMe(name) {

@@ -44,10 +44,21 @@ create table if not exists public.profiles (
   household_id uuid references public.households (id) on delete set null,
   name         text not null default 'Üye',
   color        text not null default '#0f766e',
+  role         text not null default 'member' check (role in ('admin', 'member')),
   created_at   timestamptz not null default now()
 );
 
 create index if not exists profiles_household_idx on public.profiles (household_id);
+
+-- mevcut kurulumlar için (idempotent)
+alter table public.profiles add column if not exists role text not null default 'member';
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'profiles_role_check') then
+    alter table public.profiles add constraint profiles_role_check check (role in ('admin', 'member'));
+  end if;
+end;
+$$;
 
 -- ------------------------------------------------------- yardımcı fonksiyon
 create or replace function public.my_household_id()
@@ -100,9 +111,9 @@ begin
   insert into public.households (name)
   values (coalesce(nullif(trim(p_name), ''), 'Evimiz'))
   returning id into hid;
-  insert into public.profiles (id, household_id)
-  values (auth.uid(), hid)
-  on conflict (id) do update set household_id = excluded.household_id;
+  insert into public.profiles (id, household_id, role)
+  values (auth.uid(), hid, 'admin')
+  on conflict (id) do update set household_id = excluded.household_id, role = 'admin';
   return hid;
 end;
 $$;
@@ -134,10 +145,71 @@ begin
   if hid is null then
     raise exception 'Kod bulunamadı';
   end if;
-  insert into public.profiles (id, household_id)
-  values (auth.uid(), hid)
+  insert into public.profiles (id, household_id, role)
+  values (auth.uid(), hid, 'member')
   on conflict (id) do update set household_id = excluded.household_id;
   return hid;
+end;
+$$;
+
+-- yönetici kontrolü
+create or replace function public.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce((select role = 'admin' from public.profiles where id = auth.uid()), false);
+$$;
+
+-- davet kodunu yenile (yalnız yönetici)
+create or replace function public.rotate_invite_code()
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  hid uuid;
+  yeni text;
+begin
+  if not public.is_admin() then
+    raise exception 'Yalnız ev yöneticisi yapabilir';
+  end if;
+  hid := public.my_household_id();
+  if hid is null then
+    raise exception 'Ev bulunamadı';
+  end if;
+  loop
+    yeni := public.gen_invite_code();
+    exit when not exists (select 1 from public.households where invite_code = yeni);
+  end loop;
+  update public.households set invite_code = yeni where id = hid;
+  return yeni;
+end;
+$$;
+
+-- üyeyi evden çıkar (yalnız yönetici, kendisi hariç)
+create or replace function public.remove_member(p_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  hid uuid;
+begin
+  if not public.is_admin() then
+    raise exception 'Yalnız ev yöneticisi yapabilir';
+  end if;
+  if p_id = auth.uid() then
+    raise exception 'Kendini çıkaramazsın';
+  end if;
+  hid := public.my_household_id();
+  update public.profiles
+     set household_id = null, role = 'member'
+   where id = p_id and household_id = hid;
 end;
 $$;
 
@@ -150,6 +222,7 @@ create table if not exists public.todos (
   assignee     uuid,
   due          date,
   done         boolean not null default false,
+  is_private   boolean not null default false,
   created_by   uuid,
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now()
@@ -235,6 +308,11 @@ create table if not exists public.debts (
   created_at   timestamptz not null default now()
 );
 
+-- mevcut kurulumlar için sütun eklemeleri (idempotent)
+alter table public.todos        add column if not exists is_private boolean not null default false;
+alter table public.bills        add column if not exists anchor_day int;
+alter table public.transactions add column if not exists bill_id    uuid;
+
 -- fatura ↔ hareket bağı (bills tablosu sonra tanımlandığı için ayrı ekleniyor)
 alter table public.transactions drop constraint if exists transactions_bill_id_fkey;
 alter table public.transactions
@@ -289,11 +367,17 @@ grant update (name) on public.households to authenticated;
 revoke insert, delete on public.households from anon, authenticated;
 revoke insert, delete on public.profiles from anon, authenticated;
 
+-- todos: özel işler yalnız oluşturanındır
+drop policy if exists todos_all on public.todos;
+create policy todos_all on public.todos for all to authenticated
+  using (household_id = public.my_household_id() and (not is_private or created_by = auth.uid()))
+  with check (household_id = public.my_household_id() and (not is_private or created_by = auth.uid()));
+
 do $$
 declare
   t text;
 begin
-  foreach t in array array['todos', 'items', 'accounts', 'categories', 'transactions', 'bills', 'debts']
+  foreach t in array array['items', 'accounts', 'categories', 'transactions', 'bills', 'debts']
   loop
     execute format('drop policy if exists %I_all on public.%I', t, t);
     execute format(

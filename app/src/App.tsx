@@ -8,7 +8,9 @@ import TodosPage from './pages/Todos'
 import ShoppingPage from './pages/Shopping'
 import MoneyPage from './pages/Money'
 import Settings from './pages/Settings'
-import { ConfirmHost, ErrorBoundary, Toast, applyTheme, getTheme, useThemeListener } from './components/ui'
+import LockScreen from './pages/LockScreen'
+import { hasPin, clearPin, clearLockedAt, markBackgrounded, shouldLockOnResume } from './lib/lock'
+import { ConfirmHost, ErrorBoundary, Toast, applyTheme, confirmAction, getTheme, useThemeListener } from './components/ui'
 
 type Tab = 'today' | 'todos' | 'shopping' | 'money'
 
@@ -25,8 +27,10 @@ function Shell() {
   const error = useStore((s) => s.error)
   const init = useStore((s) => s.init)
   const data = useStore((s) => s.data)
+  const signOut = useStore((s) => s.signOut)
   const [tab, setTab] = useState<Tab>('today')
   const [settings, setSettings] = useState(false)
+  const [locked, setLocked] = useState(() => hasPin())
 
   useThemeListener()
 
@@ -34,6 +38,41 @@ function Shell() {
     applyTheme(getTheme())
     void init()
   }, [init])
+
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') markBackgrounded()
+      else if (shouldLockOnResume()) setLocked(true)
+    }
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [])
+
+  if (locked) {
+    return (
+      <>
+        <LockScreen
+          onUnlock={() => {
+            clearLockedAt()
+            setLocked(false)
+          }}
+          onForgot={async () => {
+            const ok = await confirmAction('PIN sıfırlanacak ve oturum kapanacak. Devam edilsin mi?', {
+              ok: 'Devam',
+              danger: true
+            })
+            if (!ok) return
+            clearPin()
+            clearLockedAt()
+            setLocked(false)
+            await signOut()
+          }}
+        />
+        <Toast />
+        <ConfirmHost />
+      </>
+    )
+  }
 
   if (status === 'boot') return <Splash />
 

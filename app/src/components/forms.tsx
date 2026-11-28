@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { Lock, Trash2, Users } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { SHOP_CATEGORIES, MEMBER_COLORS, type Account, type Bill, type Debt, type ShoppingItem, type Todo } from '../lib/types'
 import { amountOk, parseAmount, round2, todayISO, toISO } from '../lib/format'
@@ -52,6 +52,7 @@ export function TodoSheet({ todo, onClose }: { todo?: Todo; onClose: () => void 
   const [note, setNote] = useState(todo?.note ?? '')
   const [assignee, setAssignee] = useState<string | null>(todo?.assignee ?? null)
   const [due, setDue] = useState<string>(todo?.due ?? '')
+  const [isPrivate, setIsPrivate] = useState(!!todo?.is_private)
   const [busy, setBusy] = useState(false)
 
   const quick = [
@@ -63,10 +64,11 @@ export function TodoSheet({ todo, onClose }: { todo?: Todo; onClose: () => void 
   async function save() {
     if (!title.trim()) return
     setBusy(true)
+    const who = isPrivate ? null : assignee
     if (todo) {
-      await patchTodo(todo.id, { title: title.trim(), note: note.trim() || null, assignee, due: due || null })
+      await patchTodo(todo.id, { title: title.trim(), note: note.trim() || null, assignee: who, due: due || null, is_private: isPrivate })
     } else {
-      await addTodo({ title, note, assignee, due: due || null })
+      await addTodo({ title, note, assignee: who, due: due || null, is_private: isPrivate })
     }
     setBusy(false)
     onClose()
@@ -86,7 +88,25 @@ export function TodoSheet({ todo, onClose }: { todo?: Todo; onClose: () => void 
           />
         </Field>
 
-        {members.length > 1 && (
+        <Field label="Görünürlük">
+          <div className="seg">
+            <button type="button" data-on={!isPrivate} onClick={() => setIsPrivate(false)} style={{ flex: 1 }}>
+              <Users size={14} className="inline mr-1.5 -mt-0.5" />
+              Ortak liste
+            </button>
+            <button type="button" data-on={isPrivate} onClick={() => setIsPrivate(true)} style={{ flex: 1 }}>
+              <Lock size={14} className="inline mr-1.5 -mt-0.5" />
+              Sadece ben
+            </button>
+          </div>
+          {isPrivate ? (
+            <span className="text-[12px] mt-1" style={{ color: 'var(--muted)' }}>
+              Bu iş yalnız sende görünür, aile listesine düşmez.
+            </span>
+          ) : null}
+        </Field>
+
+        {!isPrivate && members.length > 1 && (
           <Field label="Kim yapacak?">
             <div className="chips">
               <button type="button" className="chip" data-on={assignee === null} onClick={() => setAssignee(null)}>

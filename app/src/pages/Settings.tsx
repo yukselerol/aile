@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Copy, Download, LogOut, Moon, Sun, Smartphone, Wifi, WifiOff, RefreshCw, Check } from 'lucide-react'
+import { ArrowLeft, Copy, Download, LogOut, Moon, Sun, Smartphone, Wifi, WifiOff, RefreshCw, Check, Lock, ShieldCheck, X, RotateCw } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { CLOUD, backend } from '../lib/db'
-import { Avatar, applyTheme, getTheme, useBackGuard, type ThemeMode } from '../components/ui'
+import { Avatar, Field, Sheet, applyTheme, confirmAction, getTheme, useBackGuard, type ThemeMode } from '../components/ui'
 import { initials } from '../lib/format'
+import { clearPin, hasPin, setPin, checkPin } from '../lib/lock'
 
 export default function Settings({ onClose }: { onClose: () => void }) {
   const data = useStore((s) => s.data)
   const renameMe = useStore((s) => s.renameMe)
   const signOut = useStore((s) => s.signOut)
   const pending = useStore((s) => s.pending)
+  const rotateCode = useStore((s) => s.rotateCode)
+  const changePassword = useStore((s) => s.changePassword)
+  const removeMember = useStore((s) => s.removeMember)
   const online = useStore((s) => s.online)
   const sync = useStore((s) => s.sync)
   const toast = useStore((s) => s.toast)
@@ -18,6 +22,10 @@ export default function Settings({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState(data.me?.name ?? '')
   const [theme, setTheme] = useState<ThemeMode>(getTheme())
   const [copied, setCopied] = useState(false)
+  const [pinOn, setPinOn] = useState(hasPin())
+  const [pwSheet, setPwSheet] = useState(false)
+  const [pinSheet, setPinSheet] = useState<'set' | 'off' | null>(null)
+  const isAdmin = data.me?.role === 'admin'
 
   useEffect(() => {
     setTheme(getTheme())
@@ -78,6 +86,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
               }}
               placeholder="Adın"
             />
+            {isAdmin ? <span className="badge badge-brand mt-1">Ev yöneticisi</span> : null}
             {data.me?.email ? (
               <div className="text-[12px] mt-1 truncate" style={{ color: 'var(--muted)' }}>
                 {data.me.email}
@@ -98,9 +107,25 @@ export default function Settings({ onClose }: { onClose: () => void }) {
                   {data.members.length} üye
                 </div>
               </div>
-              <button className="btn btn-sm" onClick={() => void shareCode()} type="button">
-                {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Kopyalandı' : 'Kodu paylaş'}
-              </button>
+              <div className="flex gap-2">
+                {isAdmin && (
+                  <button
+                    className="btn btn-sm"
+                    type="button"
+                    aria-label="Kodu yenile"
+                    onClick={async () => {
+                      if (await confirmAction('Ev kodu yenilensin mi? Eski kodla katılmak isteyenler bağlanamaz.', { ok: 'Yenile', danger: false })) {
+                        await rotateCode()
+                      }
+                    }}
+                  >
+                    <RotateCw size={14} />
+                  </button>
+                )}
+                <button className="btn btn-sm" onClick={() => void shareCode()} type="button">
+                  {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Kopyalandı' : 'Kodu paylaş'}
+                </button>
+              </div>
             </div>
             <div
               className="mt-3 rounded-xl px-3 py-2.5 flex items-center justify-between"
@@ -124,7 +149,22 @@ export default function Settings({ onClose }: { onClose: () => void }) {
               <div key={m.id} className="row">
                 <Avatar member={m} size={30} />
                 <span className="text-[14px] font-medium flex-1">{m.name}</span>
+                {m.role === 'admin' && m.id !== data.me?.id ? <span className="badge">yönetici</span> : null}
                 {m.id === data.me?.id && <span className="badge badge-brand">sen</span>}
+                {isAdmin && m.id !== data.me?.id ? (
+                  <button
+                    className="tap text-[var(--muted)]"
+                    aria-label="Üyeyi çıkar"
+                    type="button"
+                    onClick={async () => {
+                      if (await confirmAction(`${m.name} evden çıkarılsın mı? Listelere erişimi kesilir.`, { ok: 'Çıkar', danger: true })) {
+                        await removeMember(m.id)
+                      }
+                    }}
+                  >
+                    <X size={16} />
+                  </button>
+                ) : null}
               </div>
             ))}
           </div>
@@ -150,6 +190,17 @@ export default function Settings({ onClose }: { onClose: () => void }) {
                 <RefreshCw size={15} />
               </button>
             </div>
+            {CLOUD ? (
+              <div className="row">
+                <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-none" style={{ background: 'var(--surface-2)' }}>
+                  <Lock size={15} />
+                </div>
+                <button className="row-main text-left" onClick={() => setPwSheet(true)} type="button">
+                  <div className="row-title text-[14px]">Şifre değiştir</div>
+                  <div className="row-sub">Hesabının giriş şifresi</div>
+                </button>
+              </div>
+            ) : null}
             <div className="row">
               <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: 'var(--surface-2)' }}>
                 <Download size={15} />
@@ -160,6 +211,29 @@ export default function Settings({ onClose }: { onClose: () => void }) {
               </button>
             </div>
           </div>
+        </section>
+
+        <section className="section">
+          <div className="section-head">
+            <span className="section-title">Güvenlik</span>
+          </div>
+          <div className="card">
+            <div className="row">
+              <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-none" style={{ background: 'var(--surface-2)' }}>
+                <ShieldCheck size={15} />
+              </div>
+              <div className="row-main">
+                <div className="row-title text-[14px]">Uygulama kilidi</div>
+                <div className="row-sub">{pinOn ? 'Açık · açılışta PIN sorulur' : 'Kapalı · telefonu eline alan uygulamayı açar'}</div>
+              </div>
+              <button className={pinOn ? 'btn btn-sm btn-danger' : 'btn btn-sm btn-primary'} onClick={() => setPinSheet(pinOn ? 'off' : 'set')} type="button">
+                <Lock size={14} /> {pinOn ? 'Kaldır' : 'PIN belirle'}
+              </button>
+            </div>
+          </div>
+          <p className="text-[12px] leading-relaxed mt-2 px-1" style={{ color: 'var(--muted)' }}>
+            PIN cihazda saklanır (SHA-256). Hesap şifresi yerine geçmez; sunucuya gönderilmez. 2 dakikadan uzun süre arka planda kalırsa yeniden sorulur.
+          </p>
         </section>
 
         <section className="section">
@@ -228,6 +302,29 @@ export default function Settings({ onClose }: { onClose: () => void }) {
           </button>
         )}
 
+        {pwSheet && <PasswordSheet onClose={() => setPwSheet(false)} onSubmit={changePassword} />}
+
+        {pinSheet === 'set' && (
+          <PinSheet
+            onClose={() => setPinSheet(null)}
+            onDone={() => {
+              setPinOn(true)
+              setPinSheet(null)
+              toast('Uygulama kilidi açıldı')
+            }}
+          />
+        )}
+        {pinSheet === 'off' && (
+          <PinOffSheet
+            onClose={() => setPinSheet(null)}
+            onDone={() => {
+              setPinOn(false)
+              setPinSheet(null)
+              toast('Uygulama kilidi kaldırıldı')
+            }}
+          />
+        )}
+
         <div className="text-center text-[11.5px] py-6" style={{ color: 'var(--muted)' }}>
           Aile · v1.0 · {CLOUD ? 'bulut senkron' : 'yerel mod'}
           <br />
@@ -235,5 +332,138 @@ export default function Settings({ onClose }: { onClose: () => void }) {
         </div>
       </div>
     </div>
+  )
+}
+
+
+/* ---------------- PIN ---------------- */
+
+function PinSheet({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const [a, setA] = useState('')
+  const [b, setB] = useState('')
+  const [busy, setBusy] = useState(false)
+  const valid = a.length >= 4 && a.length <= 6 && a === b
+
+  return (
+    <Sheet title="PIN belirle" onClose={onClose}>
+      <div className="flex flex-col gap-3">
+        <Field label="PIN (4-6 hane)" hint="Sadece rakam. Unutursan oturumu kapatıp yeniden giriş yapabilirsin.">
+          <input
+            className="input num tracking-[0.3em] text-center text-[20px]"
+            inputMode="numeric"
+            type="password"
+            maxLength={6}
+            value={a}
+            onChange={(e) => setA(e.target.value.replace(/\D/g, ''))}
+            autoFocus
+          />
+        </Field>
+        <Field label="Tekrar">
+          <input
+            className="input num tracking-[0.3em] text-center text-[20px]"
+            inputMode="numeric"
+            type="password"
+            maxLength={6}
+            value={b}
+            onChange={(e) => setB(e.target.value.replace(/\D/g, ''))}
+          />
+        </Field>
+      </div>
+      <button
+        className="btn btn-primary btn-block mt-5"
+        disabled={!valid || busy}
+        type="button"
+        onClick={async () => {
+          setBusy(true)
+          await setPin(a)
+          setBusy(false)
+          onDone()
+        }}
+      >
+        Kilidi aç
+      </button>
+    </Sheet>
+  )
+}
+
+function PinOffSheet({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const [pin, setPin] = useState('')
+  const [err, setErr] = useState(false)
+  return (
+    <Sheet title="Kilidi kaldır" onClose={onClose}>
+      <Field label="Mevcut PIN">
+        <input
+          className="input num tracking-[0.3em] text-center text-[20px]"
+          inputMode="numeric"
+          type="password"
+          maxLength={6}
+          value={pin}
+          autoFocus
+          onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+        />
+      </Field>
+      {err ? (
+        <div className="text-[13px] mt-2" style={{ color: 'var(--red)' }}>
+          PIN hatalı.
+        </div>
+      ) : null}
+      <button
+        className="btn btn-danger btn-block mt-5"
+        type="button"
+        disabled={pin.length < 4}
+        onClick={async () => {
+          if (await checkPin(pin)) {
+            clearPin()
+            onDone()
+          } else {
+            setErr(true)
+          }
+        }}
+      >
+        Kilidi kaldır
+      </button>
+    </Sheet>
+  )
+}
+
+
+function PasswordSheet({ onClose, onSubmit }: { onClose: () => void; onSubmit: (p: string) => Promise<void> }) {
+  const [a, setA] = useState('')
+  const [b, setB] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const ok = a.length >= 6 && a === b
+
+  return (
+    <Sheet title="Şifre değiştir" onClose={onClose}>
+      <div className="flex flex-col gap-3">
+        <Field label="Yeni şifre" hint="En az 6 karakter.">
+          <input className="input" type="password" autoComplete="new-password" value={a} onChange={(e) => setA(e.target.value)} autoFocus />
+        </Field>
+        <Field label="Yeni şifre (tekrar)">
+          <input className="input" type="password" autoComplete="new-password" value={b} onChange={(e) => setB(e.target.value)} />
+        </Field>
+        {err ? <div className="text-[13px]" style={{ color: 'var(--red)' }}>{err}</div> : null}
+      </div>
+      <button
+        className="btn btn-primary btn-block mt-5"
+        disabled={!ok || busy}
+        type="button"
+        onClick={async () => {
+          setBusy(true)
+          setErr(null)
+          try {
+            await onSubmit(a)
+            onClose()
+          } catch (e) {
+            setErr(e instanceof Error ? e.message : 'Şifre değiştirilemedi')
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        Kaydet
+      </button>
+    </Sheet>
   )
 }

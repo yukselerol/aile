@@ -12,6 +12,8 @@ export interface Member {
   household_id: string
   name: string
   color: string
+  /** 'admin' evi kuran/yöneten kişi: kodu yeniler, üye çıkarır. */
+  role?: 'admin' | 'member'
   email?: string | null
 }
 
@@ -23,6 +25,8 @@ export interface Todo {
   assignee: string | null
   due: ISODate | null
   done: boolean
+  /** true ise yalnız oluşturan kişi görür (sunucuda RLS ile korunur). */
+  is_private: boolean
   created_by: string | null
   created_at: string
   updated_at: string

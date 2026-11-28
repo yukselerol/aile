@@ -53,9 +53,18 @@ interface Store {
   createHousehold: (name: string, memberName?: string) => Promise<void>
   joinHousehold: (code: string) => Promise<void>
   renameMe: (name: string) => Promise<void>
+  rotateCode: () => Promise<void>
+  removeMember: (id: string) => Promise<void>
+  changePassword: (password: string) => Promise<void>
   resetLocal: () => Promise<void>
 
-  addTodo: (t: { title: string; assignee?: string | null; due?: string | null; note?: string | null }) => Promise<void>
+  addTodo: (t: {
+    title: string
+    assignee?: string | null
+    due?: string | null
+    note?: string | null
+    is_private?: boolean
+  }) => Promise<void>
   toggleTodo: (id: string) => Promise<void>
   patchTodo: (id: string, patch: Partial<Todo>) => Promise<void>
   removeTodo: (id: string) => Promise<void>
@@ -359,6 +368,25 @@ export const useStore = create<Store>((set, get) => {
       }
     },
 
+    async changePassword(password) {
+      await backend.changePassword(password)
+      get().toast('Şifre güncellendi')
+    },
+
+    async rotateCode() {
+      const code = await backend.rotateCode()
+      set((s) => ({
+        data: { ...s.data, household: s.data.household ? { ...s.data.household, invite_code: code } : null }
+      }))
+      get().toast('Yeni ev kodu oluşturuldu')
+    },
+
+    async removeMember(id) {
+      await backend.removeMember(id)
+      set((s) => ({ data: { ...s.data, members: s.data.members.filter((m) => m.id !== id) } }))
+      get().toast('Üye evden çıkarıldı')
+    },
+
     async resetLocal() {
       await backend.resetLocal()
       await get().init()
@@ -378,6 +406,7 @@ export const useStore = create<Store>((set, get) => {
         assignee: t.assignee || null,
         due: t.due || null,
         done: false,
+        is_private: !!t.is_private,
         created_by: s.data.me?.id ?? null,
         created_at: now,
         updated_at: now

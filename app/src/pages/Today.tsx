@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Wallet, CheckCircle2, ShoppingCart, Receipt, ChevronRight, Plus, CloudOff, RefreshCw } from 'lucide-react'
+import { Wallet, CheckCircle2, ShoppingCart, Receipt, ChevronRight, Plus, CloudOff, RefreshCw, Lock } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { dueLabel, fmtDate, money, todayISO, toISO } from '../lib/format'
 import { monthStats, upcomingPayments } from '../lib/derive'
@@ -169,8 +169,15 @@ export default function TodayPage({ onOpenSettings, onGo }: { onOpenSettings: ()
                     <CheckCircle2 size={15} strokeWidth={3} />
                   </button>
                   <div className="row-main" onClick={() => onGo('todos')}>
-                    <div className="row-title">{t.title}</div>
-                    {t.due && <div className="row-sub">{dueLabel(t.due).text}</div>}
+                    <div className="row-title">
+                      {t.is_private ? <Lock size={12} className="inline mr-1 -mt-0.5" style={{ color: 'var(--brand)' }} /> : null}
+                      {t.title}
+                    </div>
+                    <div className="row-sub">
+                      {t.is_private ? 'Sadece ben' : ''}
+                      {t.is_private && t.due ? ' · ' : ''}
+                      {t.due ? dueLabel(t.due).text : ''}
+                    </div>
                   </div>
                   {a && <Avatar member={a} size={28} />}
                 </div>

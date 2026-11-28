@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Plus, CheckCircle2, ClipboardList } from 'lucide-react'
+import { Plus, CheckCircle2, ClipboardList, Lock } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { dueLabel, todayISO } from '../lib/format'
 import { Avatar, EmptyState, Segmented } from '../components/ui'
@@ -78,7 +78,11 @@ export default function TodosPage() {
             const a = avatarOf(t.assignee)
             const dl = dueLabel(t.due)
             return (
-              <div className="row" key={t.id}>
+              <div
+                className="row"
+                key={t.id}
+                style={t.is_private ? { boxShadow: 'inset 3px 0 0 var(--brand)', background: 'color-mix(in srgb, var(--brand-soft) 55%, var(--surface))' } : undefined}
+              >
                 <button className="check" data-on={t.done} onClick={() => void toggleTodo(t.id)} aria-label="Tamamla" type="button">
                   <CheckCircle2 size={15} strokeWidth={3} />
                 </button>
@@ -94,9 +98,11 @@ export default function TodosPage() {
                       WebkitBoxOrient: 'vertical'
                     }}
                   >
+                    {t.is_private ? <Lock size={13} className="inline mr-1 -mt-0.5" style={{ color: 'var(--brand)' }} /> : null}
                     {t.title}
                   </div>
                   <div className="row-sub">
+                    {t.is_private ? 'Sadece ben · ' : ''}
                     {t.note ? `${t.note} · ` : ''}
                     {t.due ? dl.text : 'Tarihsiz'}
                   </div>
