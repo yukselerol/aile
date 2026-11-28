@@ -6,6 +6,7 @@ export default function LockScreen({ onUnlock, onForgot }: { onUnlock: () => voi
   const [pin, setPin] = useState('')
   const [error, setError] = useState(false)
   const [busy, setBusy] = useState(false)
+  const len = pinLength() || 4
 
   async function submit(value: string) {
     setBusy(true)
@@ -19,8 +20,6 @@ export default function LockScreen({ onUnlock, onForgot }: { onUnlock: () => voi
       setTimeout(() => setError(false), 900)
     }
   }
-
-  const len = pinLength() || 4
 
   function tap(d: string) {
     if (busy) return
@@ -43,7 +42,7 @@ export default function LockScreen({ onUnlock, onForgot }: { onUnlock: () => voi
       </div>
 
       <div className="flex gap-3 mb-8">
-        {[0, 1, 2, 3, 4, 5].map((i) => (
+        {Array.from({ length: len }, (_, i) => i).map((i) => (
           <span
             key={i}
             className="rounded-full transition-all"

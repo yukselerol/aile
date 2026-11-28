@@ -15,9 +15,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Aile — Ortak Yaşam',
-        short_name: 'Aile',
-        description: 'Yapılacaklar, alışveriş ve ev bütçesi — ailece ortak.',
+        name: 'Aile İşleri',
+        short_name: 'Aile İşleri',
+        description: 'Ailenin ortak yapılacaklar, alışveriş ve bütçe uygulaması.',
         lang: 'tr',
         start_url: base,
         scope: base,

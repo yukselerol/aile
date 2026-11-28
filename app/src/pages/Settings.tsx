@@ -326,7 +326,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
         )}
 
         <div className="text-center text-[11.5px] py-6" style={{ color: 'var(--muted)' }}>
-          Aile · v1.0 · {CLOUD ? 'bulut senkron' : 'yerel mod'}
+          Aile İşleri · v1.0 · {CLOUD ? 'bulut senkron' : 'yerel mod'}
           <br />
           {data.me ? initials(data.me.name) : ''}
         </div>

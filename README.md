@@ -1,4 +1,4 @@
-# Aile — ortak yaşam uygulaması
+# Aile İşleri
 
 Ailenin ortak kullandığı, telefona mağaza olmadan kurulan web uygulaması (PWA).
 Üç modül: **Yapılacaklar**, **Alışveriş**, **Para** (kartlar, faturalar, alacak/verecek, ev bütçesi).

@@ -33,16 +33,13 @@ export default function AuthPage() {
         <div className="mb-8">
           <img
             src={`${import.meta.env.BASE_URL}logo.png`}
-            alt="Aile"
+            alt="Aile İşleri"
             width={64}
             height={64}
             className="w-16 h-16 rounded-2xl object-cover mb-5"
             style={{ boxShadow: 'var(--shadow)' }}
           />
-          <h1 className="text-[30px] font-bold tracking-tight leading-tight">Aile</h1>
-          <p className="mt-1 text-[15px]" style={{ color: 'var(--muted)' }}>
-            Yapılacaklar, market ve ev bütçesi — hepsi tek yerde, ailece ortak.
-          </p>
+          <h1 className="text-[30px] font-bold tracking-tight leading-tight">Aile İşleri</h1>
         </div>
 
         <form onSubmit={submit} className="flex flex-col gap-3">
@@ -50,7 +47,7 @@ export default function AuthPage() {
             <div className="relative">
               <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--muted)' }} />
               <input
-                className="input pl-9"
+                className="input" style={{ paddingLeft: 36 }}
                 type="email"
                 inputMode="email"
                 autoComplete="email"
@@ -64,7 +61,7 @@ export default function AuthPage() {
             <div className="relative">
               <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--muted)' }} />
               <input
-                className="input pl-9"
+                className="input" style={{ paddingLeft: 36 }}
                 type="password"
                 autoComplete="current-password"
                 value={password}

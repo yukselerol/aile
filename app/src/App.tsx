@@ -147,14 +147,14 @@ function Splash() {
     <div className="min-h-full flex flex-col items-center justify-center" style={{ background: 'var(--bg)' }}>
       <img
         src={`${import.meta.env.BASE_URL}logo.png`}
-        alt="Aile"
+        alt="Aile İşleri"
         width={64}
         height={64}
         className="w-16 h-16 rounded-2xl object-cover"
         style={{ boxShadow: 'var(--shadow)' }}
       />
       <div className="mt-4 text-[13px] font-semibold" style={{ color: 'var(--muted)' }}>
-        Aile yükleniyor…
+        Yükleniyor…
       </div>
     </div>
   )

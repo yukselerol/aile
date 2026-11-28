@@ -22,9 +22,11 @@ Supabase anahtarı girilmezse uygulama yine açılır ama **yerel modda** çalı
 2. Proje açılınca soldan **SQL Editor** → **New query**.
 3. `app/supabase/schema.sql` dosyasının **tamamını** yapıştır → **Run**.
    - "Success. No rows returned" görürsen tamam.
-4. **Authentication → Providers → Email**:
-   - **Confirm email: OFF** (aile içi kullanımda e-posta onayı gereksiz sürtünme)
+4. **Authentication → Sign In / Providers → User Signups**:
+   - **Allow new users to sign up: OFF** → uygulamaya yalnız senin açtığın hesaplar girer
+   - **Confirm email: OFF**
    - **Save**
+   - **Authentication → Users → Add user** ile hesapları sen açarsın (e-posta + geçici şifre, "Auto Confirm User" işaretli). Kişi ilk girişten sonra **Ayarlar → Şifre değiştir** ile kendi şifresini belirler.
 5. **Project Settings → API**:
    - `Project URL` ve `anon public` anahtarını kopyala.
 
@@ -74,9 +76,9 @@ Kurulumdan sonra uygulama tam ekran açılır, internet olmadan da listeler gör
 
 ## 5. Aile
 
-1. İlk kişi: **Hesap oluştur** → **Yeni ev** (ev adı) → girer.
+1. İlk kişi (sen): **Giriş yap** → **Yeni ev** (ev adı) → ev yöneticisi olursun.
 2. **Ayarlar** → **Ev kodu**nu paylaş (örn. `K7M2PQX9`).
-3. Diğerleri: **Hesap oluştur** → **Eve katıl** → kodu yaz.
+3. Diğerleri: hesabı sen açarsın (Authentication → Users → Add user) → uygulamada **Giriş yap** → **Eve katıl** → kodu yazar.
 4. Hepsi aynı listeyi, aynı bütçeyi görür; değişiklik anında düşer.
 
 ## Sorun giderme
@@ -88,6 +90,19 @@ Kurulumdan sonra uygulama tam ekran açılır, internet olmadan da listeler gör
 | Ev kodu geçersiz | Kod büyük harf, 8 karakter (0/O, 1/I yok); Ayarlar ekranındaki kodun aynısı |
 | "Proje duraklatıldı" | Supabase panelinden **Restore** (veri kaybı yok) |
 | Telefonda eski sürüm | Uygulamayı kapat-aç; gerekirse tarayıcıda sayfayı yenile |
+
+## Güvenlik modeli
+
+| Katman | Ne yapar |
+|---|---|
+| Supabase Auth (e-posta + şifre) | Giriş kapısı; kayıt kapalı, hesapları yönetici açar |
+| RLS politikaları | Her satır `household_id` ile korunur; başka evin verisi okunamaz/yazılamaz |
+| Özel işler (`is_private`) | Yalnız oluşturan görür; sunucuda da filtrelenir |
+| Ev yöneticisi rolü | Kodu yenileme ve üye çıkarma yalnız yöneticide |
+| Davet kodu | 8 hane, 10 dakikada 8 deneme sınırı |
+| Cihaz PIN'i | Telefonu eline alan uygulamayı açamaz (SHA-256, cihazda) |
+
+> Uygulama kodu herkese açık olabilir; güvenlik koddaki bir şifreye değil, bu katmanlara dayanır.
 
 ## Notlar
 
