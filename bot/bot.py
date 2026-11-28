@@ -12,6 +12,8 @@ from __future__ import annotations
 import html
 import json
 import os
+import threading
+import uuid
 import re
 import sys
 import time
@@ -117,6 +119,28 @@ def reply(chat_id: int, text: str, extra: dict | None = None) -> None:
     if extra:
         payload.update(extra)
     tg("sendMessage", payload)
+
+
+def send_document(chat_id: int, filename: str, data: bytes, caption: str = "") -> None:
+    boundary = "----aile" + uuid.uuid4().hex
+    parts: list[bytes] = []
+    for k, v in (("chat_id", str(chat_id)), ("caption", caption)):
+        parts.append(f"--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode())
+    parts.append(
+        f"--{boundary}\r\nContent-Disposition: form-data; name=\"document\"; filename=\"{filename}\"\r\n"
+        f"Content-Type: application/json\r\n\r\n".encode()
+        + data
+        + b"\r\n"
+    )
+    parts.append(f"--{boundary}--\r\n".encode())
+    body = b"".join(parts)
+    http(
+        "POST",
+        f"https://api.telegram.org/bot{TOKEN}/sendDocument",
+        {"Content-Type": f"multipart/form-data; boundary={boundary}"},
+        body,
+        timeout=90,
+    )
 
 
 def tg_file(file_id: str, dest: Path) -> bool:
@@ -403,6 +427,91 @@ HELP = (
 )
 
 
+# ------------------------------------------------------------------ hatırlatma + yedek
+TABLES_FOR_BACKUP = ["todos", "items", "shop_categories", "accounts", "categories", "transactions", "bills", "debts"]
+
+
+def all_chats(st: dict) -> list[int]:
+    return [int(c) for c in st.get("chats", {}).keys()]
+
+
+def check_reminders(st: dict) -> None:
+    """Önümüzdeki 2 gün içinde ödenecek fatura/kart varsa bir kez hatırlat."""
+    bugun = date.today()
+    hatirlatilan = st.setdefault("reminded", {})
+    mesajlar: list[str] = []
+
+    for b in SB_CLIENT.get("bills", {"select": "id,name,amount,due_date,paid"}):
+        if b.get("paid"):
+            continue
+        try:
+            gun = (date.fromisoformat(b["due_date"]) - bugun).days
+        except Exception:
+            continue
+        if 0 <= gun <= 2:
+            key = f"bill:{b['id']}:{b['due_date']}"
+            if key in hatirlatilan:
+                continue
+            hatirlatilan[key] = True
+            ne = "bugün" if gun == 0 else f"{gun} gün sonra"
+            mesajlar.append(f"🧾 <b>{html.escape(b['name'])}</b> {ne} ödeniyor · {tl(float(b['amount']))} ₺")
+
+    # kart son ödeme günü
+    bugun_gun = bugun.day
+    for a in SB_CLIENT.get("accounts", {"select": "id,name,due_day,statement_amount,debt,kind"}):
+        if a.get("kind") != "credit" or not a.get("due_day"):
+            continue
+        kalan = (int(a["due_day"]) - bugun_gun) % 31
+        if kalan > 2:
+            continue
+        key = f"card:{a['id']}:{bugun.isoformat()}"
+        if key in hatirlatilan:
+            continue
+        hatirlatilan[key] = True
+        tutar = float(a.get("statement_amount") or a.get("debt") or 0)
+        mesajlar.append(f"💳 <b>{html.escape(a['name'])}</b> son ödeme {kalan} gün içinde · {tl(tutar)} ₺" if tutar else f"💳 <b>{html.escape(a['name'])}</b> son ödeme {kalan} gün içinde")
+
+    # temizlik: 60 günden eski hatırlatma kayıtları
+    if len(hatirlatilan) > 500:
+        for k in list(hatirlatilan)[: len(hatirlatilan) - 500]:
+            hatirlatilan.pop(k, None)
+
+    if mesajlar:
+        metin = "⏰ <b>Yaklaşan ödemeler</b>\n" + "\n".join(mesajlar)
+        for c in all_chats(st):
+            reply(c, metin)
+
+
+def weekly_backup(st: dict) -> None:
+    """Pazar günleri 10:00'dan sonra haftada bir JSON yedeği gönderir."""
+    now = datetime.now()
+    if now.weekday() != 6 or now.hour < 10:
+        return
+    hafta = now.strftime("%G-W%V")
+    if st.get("backup_week") == hafta:
+        return
+    data: dict = {"tarih": now.isoformat(timespec="seconds"), "ev": SB_CLIENT.household, "tablolar": {}}
+    for t in TABLES_FOR_BACKUP:
+        data["tablolar"][t] = SB_CLIENT.get(t, {"select": "*"})
+    raw = json.dumps(data, ensure_ascii=False, indent=1).encode()
+    for c in all_chats(st):
+        send_document(c, f"aile-yedek-{now.strftime('%Y-%m-%d')}.json", raw, "Haftalık yedek")
+    st["backup_week"] = hafta
+
+
+def scheduler(st_lock: threading.Lock) -> None:
+    while True:
+        time.sleep(1800)
+        try:
+            with st_lock:
+                st = load_state()
+                check_reminders(st)
+                weekly_backup(st)
+                save_state(st)
+        except Exception as e:
+            log("zamanlayıcı hatası", type(e).__name__, str(e)[:160])
+
+
 # ------------------------------------------------------------------ döngü
 def allowed(chat_id: int, st: dict) -> bool:
     return str(chat_id) in st.get("chats", {})
@@ -489,6 +598,8 @@ def main() -> None:
 
     SB_CLIENT.login()
     st = load_state()
+    st_lock = threading.Lock()
+    threading.Thread(target=scheduler, args=(st_lock,), daemon=True).start()
     offset = int(st.get("offset", 0))
     log("Bot başladı")
     while True:

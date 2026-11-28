@@ -178,6 +178,7 @@ export function ItemSheet({ item, onClose }: { item?: ShoppingItem; onClose: () 
   const [category, setCategory] = useState(item?.category ?? 'Diğer')
   const [note, setNote] = useState(item?.note ?? '')
   const [link, setLink] = useState(item?.link ?? '')
+  const [price, setPrice] = useState(item?.price ? String(item.price) : '')
 
   const cleanLink = (() => {
     const v = link.trim()
@@ -187,7 +188,15 @@ export function ItemSheet({ item, onClose }: { item?: ShoppingItem; onClose: () 
 
   async function save() {
     if (!name.trim()) return
-    const payload = { name: name.trim(), qty: qty.trim() || null, category: category.trim() || 'Diğer', note: note.trim() || null, link: cleanLink }
+    const tutar = parseAmount(price)
+    const payload = {
+      name: name.trim(),
+      qty: qty.trim() || null,
+      category: category.trim() || 'Diğer',
+      note: note.trim() || null,
+      link: cleanLink,
+      price: amountOk(tutar) ? round2(tutar) : null
+    }
     if (item) await patchItem(item.id, payload)
     else await addItem(payload)
     onClose()
@@ -224,6 +233,7 @@ export function ItemSheet({ item, onClose }: { item?: ShoppingItem; onClose: () 
             placeholder="Kategori yaz veya seç"
           />
         </Field>
+        <AmountField label="Tahmini tutar (isteğe bağlı)" value={price} onChange={setPrice} />
         <Field label="Ürün linki (isteğe bağlı)" hint="Mağaza sayfasını yapıştır; listede bağlantı olarak görünür.">
           <input
             className="input"

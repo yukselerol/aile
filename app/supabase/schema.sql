@@ -236,6 +236,7 @@ create table if not exists public.items (
   category     text not null default 'Diğer',
   note         text,
   link         text,
+  price        numeric,
   checked      boolean not null default false,
   created_by   uuid,
   created_at   timestamptz not null default now(),
@@ -320,6 +321,7 @@ create table if not exists public.debts (
 -- mevcut kurulumlar için sütun eklemeleri (idempotent)
 alter table public.todos        add column if not exists is_private boolean not null default false;
 alter table public.items        add column if not exists link text;
+alter table public.items        add column if not exists price numeric;
 alter table public.bills        add column if not exists anchor_day int;
 alter table public.transactions add column if not exists bill_id    uuid;
 

@@ -118,8 +118,8 @@ export default function ShoppingPage() {
                     <div className="row-title">{i.name}</div>
                     <div className="row-sub">
                       {i.qty ? `${i.qty}` : ''}
-                      {i.qty && (i.note || i.link) ? ' · ' : ''}
-                      {i.note || (i.link ? 'Ürün linki' : '')}
+                      {i.qty && (i.note || i.link || i.price) ? ' · ' : ''}
+                      {i.note || (i.price ? `${Number(i.price).toLocaleString('tr-TR')} ₺` : i.link ? 'Ürün linki' : '')}
                     </div>
                   </button>
                   {i.link ? (

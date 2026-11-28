@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Sun, CheckSquare, ShoppingCart, Wallet, RefreshCw, AlertTriangle } from 'lucide-react'
+import { Home, CheckSquare, ShoppingCart, Wallet, RefreshCw, AlertTriangle } from 'lucide-react'
 import { useStore } from './lib/store'
 import AuthPage from './pages/Auth'
 import Onboarding from './pages/Onboarding'
@@ -116,7 +116,7 @@ function Shell() {
       <nav className="nav" aria-label="Ana menü">
         <div className="nav-inner">
           <button className="nav-btn" data-on={tab === 'today'} onClick={() => setTab('today')} type="button">
-            <Sun size={21} />
+            <Home size={21} />
             Bugün
           </button>
           <button className="nav-btn" data-on={tab === 'todos'} onClick={() => setTab('todos')} type="button">

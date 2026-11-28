@@ -41,6 +41,8 @@ export interface ShoppingItem {
   note: string | null
   /** Ürün linki (mağaza sayfası, isteğe bağlı) */
   link: string | null
+  /** Tahmini tutar; alınınca bütçeye gider olarak işlenir */
+  price: number | null
   checked: boolean
   created_by: string | null
   created_at: string

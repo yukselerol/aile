@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Receipt, Wallet, TrendingDown, TrendingUp, Trash2 } from 'lucide-react'
 import { useStore } from '../../lib/store'
 import { categoryTotals, monthStats, monthTransactions, upcomingPayments } from '../../lib/derive'
-import { currentMonthKey, fmtMonth, fmtDate, money, shiftMonth } from '../../lib/format'
+import { currentMonthKey, fmtMonth, fmtDate, money, monthKey, shiftMonth } from '../../lib/format'
 import { EmptyState, confirmAction } from '../../components/ui'
 import { BillSheet } from '../../components/forms'
 
@@ -39,6 +39,18 @@ export default function Overview({ onAdd }: { onAdd: () => void }) {
   )
   const upcoming = useMemo(() => upcomingPayments(data.bills, data.accounts, data.debts).slice(0, 3), [data.bills, data.accounts, data.debts])
   const catName = (id: string | null) => data.categories.find((c) => c.id === id)?.name ?? 'Diğer'
+
+  // son 6 ayın gider trendi
+  const trend = useMemo(() => {
+    const months = Array.from({ length: 6 }, (_, i) => shiftMonth(month, -(5 - i)))
+    return months.map((m) => {
+      const toplam = data.transactions
+        .filter((t) => t.type === 'expense' && monthKey(t.date) === m)
+        .reduce((sum, t) => sum + Number(t.amount), 0)
+      return { m, toplam }
+    })
+  }, [data.transactions, month])
+  const trendMax = Math.max(...trend.map((t) => t.toplam), 1)
   const spendPct = stats.plan > 0 ? Math.min(100, (stats.expense / stats.plan) * 100) : 0
 
   return (
@@ -68,16 +80,16 @@ export default function Overview({ onAdd }: { onAdd: () => void }) {
       </div>
 
       <div className="stat-grid mt-2.5">
-        <div className="stat">
-          <div className="stat-label flex items-center gap-1">
+        <div className="stat" style={{ background: 'var(--green-soft)', borderColor: 'transparent' }}>
+          <div className="stat-label flex items-center gap-1" style={{ color: 'var(--green)' }}>
             <TrendingUp size={12} /> Gelir
           </div>
           <div className="stat-value num" style={{ color: 'var(--green)' }}>
             {money(stats.income)}
           </div>
         </div>
-        <div className="stat">
-          <div className="stat-label flex items-center gap-1">
+        <div className="stat" style={{ background: 'var(--red-soft)', borderColor: 'transparent' }}>
+          <div className="stat-label flex items-center gap-1" style={{ color: 'var(--red)' }}>
             <TrendingDown size={12} /> Gider
           </div>
           <div className="stat-value num" style={{ color: 'var(--red)' }}>
@@ -85,6 +97,45 @@ export default function Overview({ onAdd }: { onAdd: () => void }) {
           </div>
         </div>
       </div>
+
+      <section className="section">
+        <div className="section-head">
+          <span className="section-title">Son 6 ay gider</span>
+        </div>
+        <div className="card card-pad">
+          <div className="flex items-end justify-between gap-2" style={{ height: 96 }}>
+            {trend.map((t) => {
+              const h = Math.max(4, Math.round((t.toplam / trendMax) * 84))
+              const secili = t.m === month
+              return (
+                <button
+                  key={t.m}
+                  type="button"
+                  className="flex-1 flex flex-col items-center justify-end gap-1"
+                  style={{ height: '100%' }}
+                  onClick={() => setMonth(t.m)}
+                  title={`${fmtMonth(t.m)} · ${money(t.toplam)}`}
+                >
+                  <span className="text-[10px] font-semibold num" style={{ color: 'var(--muted)' }}>
+                    {t.toplam > 0 ? Math.round(t.toplam / 1000) + 'b' : ''}
+                  </span>
+                  <span
+                    style={{
+                      width: '70%',
+                      height: h,
+                      borderRadius: 6,
+                      background: secili ? 'var(--brand)' : 'var(--surface-3)'
+                    }}
+                  />
+                  <span className="text-[10px] font-semibold capitalize" style={{ color: secili ? 'var(--brand)' : 'var(--muted)' }}>
+                    {fmtMonth(t.m).slice(0, 3)}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      </section>
 
       <section className="section">
         <div className="section-head">

@@ -78,6 +78,7 @@ interface Store {
     category?: string
     note?: string | null
     link?: string | null
+    price?: number | null
   }) => Promise<void>
   toggleItem: (id: string) => Promise<void>
   completeItem: (id: string) => Promise<void>
@@ -514,6 +515,7 @@ export const useStore = create<Store>((set, get) => {
         category: i.category || 'Diğer',
         note: i.note?.trim() || null,
         link: i.link?.trim() || null,
+        price: i.price && i.price > 0 ? round2(i.price) : null,
         checked: false,
         created_by: s.data.me?.id ?? null,
         created_at: now,
@@ -549,18 +551,41 @@ export const useStore = create<Store>((set, get) => {
       if (!item) return
       set((st) => ({ data: { ...st.data, items: st.data.items.filter((i) => i.id !== id) } }))
       await send('items', { id }, 'delete')
-      get().toast(`${item.name} listeden çıkarıldı`, {
-        label: 'Geri al',
-        run: () => {
-          void get().addItem({
-            name: item.name,
-            qty: item.qty,
-            category: item.category,
-            note: item.note,
-            link: item.link
-          })
+
+      // Tutar girilmişse market harcaması olarak bütçeye işle
+      let txId: string | null = null
+      const fiyat = Number(item.price || 0)
+      if (fiyat > 0) {
+        const market = get().data.categories.find((c) => c.kind === 'expense' && c.name === 'Market')
+        const before = new Set(get().data.transactions.map((t) => t.id))
+        await get().addTransaction({
+          type: 'expense',
+          amount: fiyat,
+          category_id: market?.id ?? null,
+          date: todayISO(),
+          note: `${item.name} (alışveriş)`
+        })
+        const yeni = get().data.transactions.find((t) => !before.has(t.id))
+        txId = yeni?.id ?? null
+      }
+
+      get().toast(
+        fiyat > 0 ? `${item.name} alındı · ${fiyat.toLocaleString('tr-TR')} ₺ bütçeye işlendi` : `${item.name} listeden çıkarıldı`,
+        {
+          label: 'Geri al',
+          run: () => {
+            if (txId) void get().removeTransaction(txId)
+            void get().addItem({
+              name: item.name,
+              qty: item.qty,
+              category: item.category,
+              note: item.note,
+              link: item.link,
+              price: item.price
+            })
+          }
         }
-      })
+      )
     },
 
     async clearChecked() {

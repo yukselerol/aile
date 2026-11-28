@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Wallet, CheckCircle2, ShoppingCart, Receipt, ChevronRight, Plus, CloudOff, RefreshCw, Lock } from 'lucide-react'
+import { Wallet, CheckCircle2, ShoppingCart, Receipt, ChevronRight, Plus, CloudOff, RefreshCw, Lock, CalendarClock, CheckSquare } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { dueLabel, fmtDate, money, todayISO, toISO } from '../lib/format'
 import { monthStats, upcomingPayments } from '../lib/derive'
@@ -70,7 +70,9 @@ export default function TodayPage({ onOpenSettings, onGo }: { onOpenSettings: ()
 
       <div className="stat-grid">
         <button className="stat text-left" onClick={() => onGo('money')} type="button">
-          <div className="stat-label">Bu ay kalan</div>
+          <div className="stat-label flex items-center gap-1.5">
+            <Wallet size={12} /> Bu ay kalan
+          </div>
           <div className="stat-value num" style={{ color: stats.remaining < 0 ? 'var(--red)' : 'var(--text)' }}>
             {money(stats.remaining)}
           </div>
@@ -84,21 +86,27 @@ export default function TodayPage({ onOpenSettings, onGo }: { onOpenSettings: ()
           </div>
         </button>
         <button className="stat text-left" onClick={() => onGo('todos')} type="button">
-          <div className="stat-label">Açık iş</div>
+          <div className="stat-label flex items-center gap-1.5">
+            <CheckSquare size={12} /> Açık iş
+          </div>
           <div className="stat-value num">{openTodos.length}</div>
           <div className="text-[12px] mt-1" style={{ color: 'var(--muted)' }}>
             {data.todos.filter((t) => t.done).length} tamamlandı
           </div>
         </button>
         <button className="stat text-left" onClick={() => onGo('shopping')} type="button">
-          <div className="stat-label">Alışveriş</div>
+          <div className="stat-label flex items-center gap-1.5">
+            <ShoppingCart size={12} /> Alışveriş
+          </div>
           <div className="stat-value num">{openItems.length}</div>
           <div className="text-[12px] mt-1" style={{ color: 'var(--muted)' }}>
             {data.items.length} ürün
           </div>
         </button>
         <button className="stat text-left" onClick={() => onGo('money')} type="button">
-          <div className="stat-label">7 günde ödeme</div>
+          <div className="stat-label flex items-center gap-1.5">
+            <CalendarClock size={12} /> 7 günde ödeme
+          </div>
           <div className="stat-value num" style={{ color: soonTotal > 0 ? 'var(--amber)' : 'var(--text)' }}>
             {money(soonTotal)}
           </div>
