@@ -38,8 +38,6 @@ export default function ShoppingPage() {
       .filter((g) => g.list.length > 0)
   }, [items, shopCats])
 
-  const catCount = groups.length
-
   function chooseCategory(c: string) {
     setCat(c)
     localStorage.setItem(LAST_CAT, c)
@@ -59,7 +57,7 @@ export default function ShoppingPage() {
         <div>
           <h1 className="page-title">Alışveriş</h1>
           <div className="page-sub">
-            {items.length} ürün · {catCount} kategori
+            {items.length} ürün · {shopCats.length} kategori
           </div>
         </div>
         <div className="flex gap-2">
@@ -162,7 +160,7 @@ export default function ShoppingPage() {
               </div>
             ) : null}
             {shopCats.map((c) => (
-              <div key={c.id} className="flex items-center gap-2">
+              <div key={c.id} className="flex items-center gap-2" style={{ borderBottom: '1px solid var(--line)', minHeight: 46 }}>
                 {renameId === c.id ? (
                   <>
                     <input
@@ -191,8 +189,8 @@ export default function ShoppingPage() {
                 ) : (
                   <>
                     <button
-                      className="btn btn-soft flex-1 justify-start"
-                      style={{ fontWeight: 500 }}
+                      className="flex-1 text-left text-[14.5px] font-medium"
+                      style={{ padding: '10px 0' }}
                       type="button"
                       onClick={() => {
                         setRenameId(c.id)

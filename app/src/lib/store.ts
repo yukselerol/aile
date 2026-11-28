@@ -277,7 +277,7 @@ export const useStore = create<Store>((set, get) => {
         }
         const data = await backend.load()
         if (CLOUD && !data.household) {
-          set({ data, status: 'onboarding' })
+          set({ data, status: data.me ? 'onboarding' : 'auth' })
           return
         }
         writeCache(data)
@@ -316,7 +316,8 @@ export const useStore = create<Store>((set, get) => {
           const merged = mergePending(server, get().data)
           writeCache(merged)
           set({ data: merged, status: 'ready' })
-        } else if (CLOUD) {
+        } else if (CLOUD && server.me) {
+          // oturum var ama ev yok → onboarding; oturum yoksa dokunma (çıkış ekranı korunur)
           set({ data: server, status: 'onboarding' })
         }
       } catch {

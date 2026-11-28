@@ -94,7 +94,7 @@ export default function TodayPage({ onOpenSettings, onGo }: { onOpenSettings: ()
           <div className="stat-label">Alışveriş</div>
           <div className="stat-value num">{openItems.length}</div>
           <div className="text-[12px] mt-1" style={{ color: 'var(--muted)' }}>
-            {data.items.filter((i) => i.checked).length} sepette
+            {data.items.length} ürün
           </div>
         </button>
         <button className="stat text-left" onClick={() => onGo('money')} type="button">
